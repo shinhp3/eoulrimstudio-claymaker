@@ -1,285 +1,70 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ko">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>3D 견적 확인 — Clay Studio</title>
-<link rel="icon" href="assets/favicon_eoulrim.png" type="image/png">
-<link rel="apple-touch-icon" href="assets/favicon_eoulrim.png">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
-<link rel="stylesheet" href="css/style.css?v=20260625-camera-asset">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#faf9f6">
+  <title>Clay Studio 2.0 · EOUL,RIM STUDIO</title>
+  <link rel="icon" href="assets/claystudio_logo.svg">
+  <link rel="stylesheet" href="studio/studio.css">
+  <script defer src="js/order/config.js"></script>
+  <script defer src="js/order/imageUpload.js"></script>
+  <script type="module" src="studio/app.js"></script>
 </head>
 <body>
-<div id="app">
-  <header class="studio-topbar ui-mobile-only">
-    <a href="index.html" class="studio-topbar__back" id="studioBackBtn" aria-label="돌아가기">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M15 18l-6-6 6-6"/>
-      </svg>
-    </a>
-    <h1 class="studio-topbar__title" id="studioTopbarTitle">3D 견적 확인</h1>
-    <button type="button" class="studio-topbar__help" id="btnStudioHelp" aria-label="사용 방법 보기">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
-        <circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.5-1.5 1.2-1.5 2.2"/><path d="M12 17h.01"/>
-      </svg>
+  <header id="topbar">
+    <button class="brand" data-act="project" aria-label="Clay Studio 프로젝트 메뉴">
+      <img src="assets/claystudio_logo.svg" width="31" height="31" alt="">Clay Studio<span class="version">2.0</span>
     </button>
+    <div class="project desktop">
+      <button data-act="project" id="project"><span id="name"></span><i data-i="down"></i></button>
+      <span id="save" role="status"></span>
+    </div>
+    <div class="bar-actions">
+      <button data-act="undo" title="실행 취소 (Ctrl+Z)" disabled><i data-i="undo"></i></button>
+      <button data-act="redo" title="다시 실행 (Ctrl+Shift+Z)" disabled><i data-i="redo"></i></button>
+      <span class="line"></span>
+      <button data-act="capture" title="이미지 캡처"><i data-i="camera"></i></button>
+      <button data-act="project" class="mobile" title="프로젝트 메뉴"><i data-i="more"></i></button>
+      <button data-act="cancel" hidden>취소</button>
+      <button data-act="quote" class="outline desktop">제작 문의</button>
+      <button data-act="export" class="dark desktop"><i data-i="export"></i>내보내기</button>
+    </div>
   </header>
-  <button type="button" class="btn-studio-help ui-desktop-only" id="btnStudioHelpDesk">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.5-1.5 1.2-1.5 2.2"/><path d="M12 17h.01"/>
-    </svg>
-    <span>사용 방법</span>
-  </button>
-  <a href="index.html" class="studio-back-floating ui-desktop-only" id="studioBackBtnDesk" aria-label="돌아가기">
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M15 18l-6-6 6-6"/>
-    </svg>
-    <span>뒤로가기</span>
-  </a>
-
-  <div id="viewport">
-    <canvas id="c"></canvas>
-
-    <div id="profileWrap">
-      <div class="preview-label">실제 사이즈</div>
-      <div class="size-stats">
-        <div class="size-item">
-          <span class="size-key">최대 가로</span>
-          <span class="size-value"><span id="actualWidth">10.0</span> cm</span>
-        </div>
-        <div class="size-item">
-          <span class="size-key">실제 높이</span>
-          <span class="size-value"><span id="actualHeight">10.0</span> cm</span>
-        </div>
+  <main>
+    <aside id="left" class="desktop">
+      <div id="presets"></div>
+      <div id="tools"></div>
+      <div class="side-foot">
+        <button data-act="help"><i data-i="help"></i>사용 방법</button>
+        <button data-act="reset"><i data-i="reset"></i>초기화</button>
       </div>
-    </div>
-
-    <div class="mobile-float ui-mobile-only">
-      <button type="button" class="btn btn-reset" id="btnReset">초기화</button>
-      <div class="history-btns" aria-label="실행 취소">
-        <button type="button" class="btn btn-icon" id="btnUndoM" disabled title="되돌아가기" aria-label="되돌아가기">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/>
-          </svg>
-        </button>
-        <button type="button" class="btn btn-icon" id="btnRedoM" disabled title="되돌리기" aria-label="되돌리기">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M15 14l5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5v0A5.5 5.5 0 0 0 9.5 20H13"/>
-          </svg>
-        </button>
+    </aside>
+    <section id="stage" aria-label="모델링 작업 공간">
+      <div id="viewport"></div>
+      <nav id="views" aria-label="시점 전환"></nav>
+      <div id="stageTools" class="floating">
+        <button data-act="grid" title="그리드 표시"><i data-i="grid"></i></button>
+        <button data-act="compare" title="종이컵과 크기 비교"><i data-i="cup"></i><span class="desktop">크기 비교</span></button>
       </div>
-      <button type="button" class="btn" id="btnSmooth">다듬기</button>
-      <div class="mobile-size-tools ui-mobile-only">
-        <button type="button" class="btn btn-toggle" id="btnSizeCompareM" aria-pressed="false" title="신용카드(86×54×0.76mm)로 크기 비교">크기확인</button>
-        <label class="clay-color clay-color--float">
-          <input type="color" class="clay-color__input" id="clayColorInputMobile" value="#0d1014" aria-label="모델 색상 선택">
-        </label>
+      <div id="zoom" class="floating">
+        <button data-act="in" title="확대"><i data-i="plus"></i></button>
+        <button data-act="out" title="축소"><i data-i="minus"></i></button>
+        <button data-act="fit" title="전체 보기"><i data-i="fit"></i></button>
       </div>
-    </div>
-  </div>
-
-  <div id="hud">
-    <div class="studio-quote-bar ui-mobile-only">
-      <button type="button" class="btn btn-studio-done" id="btnStudioDone" hidden>문의하기</button>
-      <button type="button" class="btn btn-studio-done" id="btnQuoteInquiry">문의하기</button>
-    </div>
-    <div class="brand">
-      <div class="brand-name">Clay Studio</div>
-      <div class="brand-sub">도자기를 만들어보세요</div>
-      <div class="brand-hint">조각: 드래그 · 회전: 빈 곳 · 확대: 두 손가락</div>
-    </div>
-
-    <div id="bottomDock">
-      <div class="studio-dock ui-desktop-only">
-        <div class="studio-dock__row studio-dock__row--tools">
-          <div class="dock-block">
-            <span class="dock-block__label">기록</span>
-            <div class="dock-block__body">
-              <div class="history-btns" aria-label="실행 취소">
-                <button type="button" class="btn btn-icon" id="btnUndo" disabled title="되돌아가기" aria-label="되돌아가기">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/>
-                  </svg>
-                </button>
-                <button type="button" class="btn btn-icon" id="btnRedo" disabled title="되돌리기" aria-label="되돌리기">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M15 14l5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5v0A5.5 5.5 0 0 0 9.5 20H13"/>
-                  </svg>
-                </button>
-                <button type="button" class="btn btn-icon ui-desktop-only" id="btnCaptureDesk" title="캡처" aria-label="모델 캡처">
-                  <img src="assets/camera_icon.svg" alt="" class="btn-icon__img" width="18" height="18">
-                </button>
-              </div>
-            </div>
-          </div>
-          <div class="dock-block">
-            <span class="dock-block__label">편집</span>
-            <div class="dock-block__body dock-block__body--actions">
-              <button type="button" class="btn" id="btnSmoothDock">다듬기</button>
-              <button type="button" class="btn btn-toggle" id="btnSizeCompareDock" aria-pressed="false" title="신용카드(86×54×0.76mm)로 크기 비교">크기확인</button>
-              <button type="button" class="btn btn-reset" id="btnResetDesk">초기화</button>
-              <button type="button" class="btn btn-studio-done ui-desktop-only" id="btnStudioDoneDesk" hidden>문의하기</button>
-              <button type="button" class="btn btn-studio-done ui-desktop-only" id="btnQuoteInquiryDesk">문의하기</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="dock-presets">
-        <span class="dock-block__label ui-desktop-only">프리셋</span>
-        <div id="presetBtns" class="btns">
-          <button type="button" class="btn" id="btnVase">화병</button>
-          <button type="button" class="btn" id="btnPlate">접시</button>
-          <button type="button" class="btn" id="btnRiceBowl">밥그릇</button>
-        </div>
-      </div>
-    </div>
-
-    <div id="slidersRow">
-      <div id="heightPanel">
-        <div class="panel-label">높이</div>
-        <div id="vSliderWrap">
-          <input type="range" id="heightSlider" min="0.5" max="20" value="10" step="0.1">
-          <div id="barDot"></div>
-        </div>
-        <div class="num-row">
-          <input class="num-input" type="number" id="heightInput" value="10" min="0.5" max="20" step="0.1">
-          <span class="unit">cm</span>
-        </div>
-      </div>
-      <div id="widthPanel">
-        <span class="panel-label">너비</span>
-        <input type="range" id="widthSlider" min="0.5" max="20" value="10" step="0.1">
-        <div class="num-row">
-          <input class="num-input" type="number" id="widthInput" value="10" min="0.5" max="20" step="0.1">
-          <span class="unit">cm</span>
-        </div>
-        <div class="clay-color clay-color--dock ui-desktop-only">
-          <input type="color" class="clay-color__input" id="clayColorInput" value="#0d1014" aria-label="모델 색상 선택">
-        </div>
-      </div>
-    </div>
-
-    <div id="status">준비됨</div>
-  </div>
-
-</div>
-
-<dialog id="resetDialog" class="confirm-dialog" aria-labelledby="resetDialogTitle">
-  <div class="confirm-dialog-inner">
-    <h2 id="resetDialogTitle" class="confirm-dialog-title">초기화 하시겠습니까?</h2>
-    <p class="confirm-dialog-desc">지금까지 만든 형태가 기본 원통으로 돌아갑니다.</p>
-    <div class="confirm-dialog-actions">
-      <button type="button" class="btn" id="resetDialogCancel">취소</button>
-      <button type="button" class="btn btn-reset" id="resetDialogConfirm">초기화</button>
-    </div>
-  </div>
-</dialog>
-
-<dialog id="studioTutorialDialog" class="studio-tutorial-dialog" aria-labelledby="studioTutorialTitle">
-  <div class="studio-tutorial-dialog__inner">
-    <div class="studio-tutorial-dialog__head">
-      <div>
-        <h2 id="studioTutorialTitle" class="studio-tutorial-dialog__title">Clay Studio 사용 방법</h2>
-        <p class="studio-tutorial-dialog__hint">옆으로 넘기며 확인하세요</p>
-      </div>
-      <div class="studio-tutorial-dialog__actions">
-        <button type="button" class="studio-tutorial-dialog__close" id="studioTutorialDismiss" aria-label="닫기">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
-            <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
-          </svg>
-        </button>
-      </div>
-    </div>
-    <p class="studio-tutorial-dialog__progress" id="studioTutorialProgress" aria-live="polite">1 / 6</p>
-
-    <div class="studio-tutorial__viewport" id="studioTutorialViewport">
-      <div class="studio-tutorial__track" id="studioTutorialTrack">
-        <section class="studio-tutorial__slide" aria-hidden="false">
-          <p class="studio-tutorial__step">STEP 1</p>
-          <h3 class="studio-tutorial__slide-title">조각으로 형태 만들기</h3>
-          <figure class="studio-tutorial__figure">
-            <img src="assets/tutorial_1.svg" alt="도자기 표면을 밀거나 당겨 형태를 만드는 방법" class="studio-tutorial__img">
-          </figure>
-          <p class="studio-tutorial__text">도자기 표면을 <strong>밀거나 당겨</strong> 원하는 형태를 만듭니다.</p>
-        </section>
-
-        <section class="studio-tutorial__slide" aria-hidden="true">
-          <p class="studio-tutorial__step">STEP 2</p>
-          <h3 class="studio-tutorial__slide-title">다듬기</h3>
-          <figure class="studio-tutorial__figure">
-            <img src="assets/tutorial_3.svg" alt="다듬기 버튼으로 조각한 면을 부드럽게 정리하는 방법" class="studio-tutorial__img">
-          </figure>
-          <p class="studio-tutorial__text"><strong>다듬기</strong> 버튼을 누르면<br>조각한 면이 부드럽게 정리됩니다.</p>
-        </section>
-
-        <section class="studio-tutorial__slide" aria-hidden="true">
-          <p class="studio-tutorial__step">STEP 3</p>
-          <h3 class="studio-tutorial__slide-title">크기 확인</h3>
-          <figure class="studio-tutorial__figure">
-            <img src="assets/tutorial_2.svg" alt="크기확인 버튼을 누르면 종이컵 크기 컵이 함께 표시됨" class="studio-tutorial__img">
-          </figure>
-          <p class="studio-tutorial__text"><strong>크기확인</strong> 버튼을 누르면<br>종이컵 크기의 컵이 함께 표시되어<br>실제 크기를 비교할 수 있습니다.</p>
-        </section>
-
-        <section class="studio-tutorial__slide" aria-hidden="true">
-          <p class="studio-tutorial__step">STEP 4</p>
-          <h3 class="studio-tutorial__slide-title">프리셋 · 치수</h3>
-          <ul class="studio-tutorial__tool-list">
-            <li><span class="studio-tutorial__tag">화병·접시·밥그릇</span><span>기본 형태를 빠르게 불러옵니다.</span></li>
-            <li><span class="studio-tutorial__tag">높이·너비</span><span>슬라이더로 전체 크기를 조절합니다.</span></li>
-            <li><span class="studio-tutorial__tag">색상</span><span>하단 너비 바에서<br>모델 색상을 바꿀 수 있습니다.</span></li>
-            <li><span class="studio-tutorial__tag">실제 사이즈</span><span>화면에서 최대 가로·높이(cm)를<br>확인합니다.</span></li>
-          </ul>
-        </section>
-
-        <section class="studio-tutorial__slide" aria-hidden="true">
-          <p class="studio-tutorial__step">STEP 5</p>
-          <h3 class="studio-tutorial__slide-title">캡처</h3>
-          <ul class="studio-tutorial__tool-list">
-            <li><span class="studio-tutorial__tag">카메라</span><span>하단 <strong>기록</strong> 영역의 카메라 버튼을 누르면<br>버튼 없이 모델만 담긴<br>정사각형 이미지가 캡처됩니다.</span></li>
-            <li><span class="studio-tutorial__tag">다운로드</span><span>미리보기에서 확인한 뒤<br><strong>다운로드</strong>를 눌러 저장합니다.</span></li>
-          </ul>
-          <p class="studio-tutorial__note">캡처는 <strong>PC 웹</strong>에서만 사용할 수 있습니다.<br>모바일에서는 제공되지 않습니다.</p>
-        </section>
-
-        <section class="studio-tutorial__slide" aria-hidden="true">
-          <p class="studio-tutorial__step">STEP 6</p>
-          <h3 class="studio-tutorial__slide-title">문의하기</h3>
-          <p class="studio-tutorial__text">형태와 크기가 마음에 들면<br><strong>문의하기</strong> 버튼을 눌러<br>도안 이미지와 치수를 보내세요.</p>
-          <p class="studio-tutorial__note">상단 <strong>사용 방법</strong> 버튼으로<br>이 안내를 다시 볼 수 있습니다.</p>
-        </section>
-      </div>
-    </div>
-
-    <div class="studio-tutorial__footer">
-      <button type="button" class="btn studio-tutorial__nav-btn" id="studioTutorialPrev" aria-label="이전">&lt;</button>
-      <div class="studio-tutorial__dots" id="studioTutorialDots" aria-hidden="true"></div>
-      <button type="button" class="btn studio-tutorial__nav-btn" id="studioTutorialNext" aria-label="다음">&gt;</button>
-    </div>
-  </div>
-</dialog>
-
-<dialog id="captureDialog" class="capture-dialog" aria-labelledby="captureDialogTitle">
-  <div class="capture-dialog__inner">
-    <div class="capture-dialog__head">
-      <h2 id="captureDialogTitle" class="capture-dialog__title">캡처 결과</h2>
-      <p class="capture-dialog__hint">이미지를 확인한 뒤 다운로드하세요</p>
-    </div>
-    <div class="capture-dialog__preview">
-      <img id="capturePreviewImg" class="capture-dialog__img" alt="캡처된 모델 미리보기">
-    </div>
-    <div class="capture-dialog__actions">
-      <button type="button" class="btn" id="captureDialogCancel">닫기</button>
-      <button type="button" class="btn btn-studio-done" id="captureDialogDownload">다운로드</button>
-    </div>
-  </div>
-</dialog>
-
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/main.js?v=20260625-imgbb-capture"></script>
-<script src="js/studioCapture.js"></script>
-<script src="js/studioTutorial.js"></script>
-<script src="js/studioQuoteInquiry.js?v=20260625-imgbb"></script>
+      <div id="guide"></div>
+      <div id="size"></div>
+      <div id="notice" role="status" hidden></div>
+      <div id="loading">Clay Studio를 준비하고 있습니다.</div>
+    </section>
+    <aside id="right">
+      <button class="mobile grip" data-act="expand" aria-label="편집창 크기 변경"></button>
+      <div id="inspector"></div>
+    </aside>
+    <nav class="mobile" id="mobileTools" aria-label="편집 도구"></nav>
+  </main>
+  <dialog id="dialog" aria-labelledby="title"></dialog>
+  <input id="projectFile" type="file" accept=".json,application/json" hidden>
+  <noscript>브라우저에서 JavaScript를 사용해 주세요.</noscript>
 </body>
 </html>

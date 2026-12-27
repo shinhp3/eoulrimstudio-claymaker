@@ -396,6 +396,12 @@
 
     // 치수 자동 입력 (cm → mm)
     if (data.widthCm && data.heightCm) {
+      if (Object.hasOwn(OrderEstimate.SHAPES, data.shape)) selectShape(data.shape);
+      if (data.depthCm && OrderEstimate.SHAPES[data.shape]?.useY) {
+        const depth = String(Math.round(data.depthCm * 10));
+        OrderState.updateDim('y', depth);
+        if (els.dimY) els.dimY.value = depth;
+      }
       var wMm = String(Math.round(data.widthCm * 10));
       var hMm = String(Math.round(data.heightCm * 10));
       OrderState.updateDim('x', wMm);
@@ -470,6 +476,7 @@
     }
 
     window.addEventListener('message', function (e) {
+      if (e.origin !== location.origin || e.source !== els.studioFrame?.contentWindow || els.studioOverlay.hidden) return;
       if (!e.data || typeof e.data !== 'object') return;
       if (e.data.type === 'studio-complete') handleStudioComplete(e.data);
       if (e.data.type === 'studio-cancel') closeStudioOverlay();

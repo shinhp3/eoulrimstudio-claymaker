@@ -1,0 +1,131 @@
+import { CameraRig } from './view-camera.js';
+import { drawEditor } from './view-editor.js';
+import { Interaction } from './view-input.js';
+import { Stage } from './view-stage.js';
+
+/** Public adapter. The renderer never mutates a project, mesh, or history. */
+export class Viewport {
+  constructor(container, callbacks) {
+    this.container = container;
+    this.callbacks = callbacks;
+    this.rig = new CameraRig();
+    this.rig.view = 'perspective';
+    this.handles = [];
+    this.canvas = document.createElement('canvas');
+    this.overlay = document.createElement('canvas');
+    this.overlay.setAttribute('aria-label', '도자기 편집 영역');
+    for (const node of [this.canvas, this.overlay]) {
+      Object.assign(node.style, {
+        position: 'absolute',
+        inset: 0,
+        width: '100%',
+        height: '100%',
+        display: 'block',
+        touchAction: 'none',
+        userSelect: 'none',
+        webkitTouchCallout: 'none',
+        cursor: 'grab',
+      });
+    }
+    container.prepend(this.canvas, this.overlay);
+    this.ctx = this.overlay.getContext('2d');
+    this.stage = new Stage(this.canvas);
+    this.input = new Interaction(this.overlay, this);
+    this.resize = new ResizeObserver(() => this.invalidate());
+    this.resize.observe(container);
+    this.canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      this.callbacks.error('그래픽 연결이 끊겼습니다. 복구를 기다려 주세요.');
+    });
+    this.canvas.addEventListener('webglcontextrestored', () => this.invalidate());
+  }
+
+  update(model, mesh, options) {
+    if (this.model && this.model.preset !== model.preset) this.rig.reset(true);
+    if (this.rig.view !== options.view) {
+      this.input.cancel();
+      this.handles = [];
+      this.rig.view = options.view;
+      if (this.overlay.animate && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
+        for (const node of [this.canvas, this.overlay]) node.animate({ opacity: [0.6, 1] }, 110);
+      }
+    }
+    this.model = model;
+    this.mesh = mesh;
+    this.options = options;
+    this.invalidate();
+  }
+
+  fit() {
+    this.rig.reset();
+    this.invalidate();
+  }
+
+  zoom(factor) {
+    this.rig.zoom(factor);
+    this.invalidate();
+  }
+
+  // Coalesce edits, camera moves and ResizeObserver callbacks. No idle loop.
+  invalidate() {
+    if (this.ticket || this.disposed) return;
+    this.ticket = requestAnimationFrame(() => {
+      try {
+        this.input.flush();
+        this.render();
+      } finally {
+        this.ticket = 0;
+      }
+    });
+  }
+
+  render() {
+    const { container, model, mesh, stage, rig, ctx, overlay, options } = this;
+    const w = container.clientWidth,
+      h = container.clientHeight;
+    if (!model || !w || !h) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2400000 / (w * h)));
+    const compare = options.compare && rig.view === 'perspective';
+    stage.setModel(model, mesh);
+    const camera = rig.frame(model, stage.bounds, w, h, compare, this.input.dragging);
+    stage.draw(camera, rig, dpr, options.grid, compare);
+    if (overlay.width !== Math.round(w * dpr)) overlay.width = Math.round(w * dpr);
+    if (overlay.height !== Math.round(h * dpr)) overlay.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    this.handles =
+      rig.view === 'perspective' ? [] : drawEditor(ctx, rig, model, options, this.input.dragging);
+  }
+
+  // Render and read synchronously in one frame; preserveDrawingBuffer is not
+  // needed. Keep the user's viewport, zoom and auxiliary objects untouched.
+  capture() {
+    const { stage, model, mesh, canvas } = this;
+    const photo = new CameraRig();
+    photo.view = 'perspective';
+    const { yaw, pitch } = this.rig.poses.perspective;
+    Object.assign(photo.pose, { yaw, pitch });
+    stage.setModel(model, mesh);
+    try {
+      const camera = photo.frame(model, stage.bounds, 1024, 1024, false, false, true);
+      stage.draw(camera, photo, 1, false, false);
+      if (canvas.width === 1024) return canvas.toDataURL('image/png');
+      const image = document.createElement('canvas');
+      image.width = image.height = 1024;
+      image.getContext('2d').drawImage(canvas, 0, 0, 1024, 1024);
+      return image.toDataURL('image/png');
+    } finally {
+      this.render();
+    }
+  }
+
+  dispose() {
+    this.disposed = true;
+    cancelAnimationFrame(this.ticket);
+    this.input.dispose();
+    this.resize.disconnect();
+    this.stage.dispose();
+    this.canvas.remove();
+    this.overlay.remove();
+  }
+}
