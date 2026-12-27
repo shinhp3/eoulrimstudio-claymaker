@@ -731,6 +731,36 @@ dialog .result {
   background: #f9e7df;
   color: #88371f;
 }
+#support {
+  margin-top: 10px;
+  padding: 0 12px;
+  border: 1px solid #ead8c7;
+  background: #faf1e8;
+  border-radius: 10px;
+}
+#support summary {
+  color: #914625;
+}
+#inspection {
+  position: relative;
+  height: clamp(165px, 30dvh, 272px);
+  background: var(--stage);
+  border-radius: 9px;
+  overflow: hidden;
+  touch-action: none;
+}
+dialog .printNote,
+#support p {
+  font-size: 12.5px;
+  margin: 10px 0;
+}
+dialog .actions {
+  position: sticky;
+  bottom: -24px;
+  background: var(--paper);
+  padding: 12px 0 19px;
+  margin: 0 0 -19px;
+}
 @media (hover: hover) {
   button:not(:disabled, [aria-pressed='true'], .dark, .tile, .brand, .swatch):hover {
     background: #ebeae5;
@@ -852,6 +882,10 @@ dialog .result {
     min-height: 36px;
     padding: 0;
   }
+  #stageTools [data-act='cut'] {
+    gap: 5px;
+    padding-inline: 8px;
+  }
   #zoom {
     right: 12px;
     bottom: 11px;
@@ -892,6 +926,7 @@ dialog .result {
   }
   .grip {
     width: 100%;
+    touch-action: none;
     min-height: 24px;
     border: 0;
     padding: 0;
@@ -1022,8 +1057,9 @@ dialog .result {
 }
 @media (max-width: 362px) {
   #size {
-    bottom: 58px;
-    left: 50%;
+    bottom: 23px;
+    left: 56%;
+    font-size: 10px;
   }
   .brand {
     font-size: 16px;
@@ -1081,9 +1117,22 @@ dialog .result {
   #inspector .gallery {
     padding-inline: 8px;
   }
-  .categories,
+  .categories {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+  }
+  .categories button {
+    font-size: 11px;
+    min-height: 32px;
+  }
   .tiles {
     grid-template-columns: repeat(2, 1fr);
+    margin-top: 9px;
+    gap: 9px;
+  }
+  .tile .thumb {
+    width: min(100%, max(78px, calc((100dvh - 230px) * 0.6667)));
+    max-height: none;
   }
   .patterns {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1102,9 +1151,6 @@ dialog .result {
   }
   #right.picking #inspector {
     width: 100%;
-  }
-  #right.picking .grip {
-    touch-action: manipulation;
   }
 }
 @media (max-width: 900px) and (min-width: 561px) and (min-height: 551px) {

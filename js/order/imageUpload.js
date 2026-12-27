@@ -140,7 +140,7 @@
     return formatUploadDate(date) + '_' + setNo + '_' + (index + 1) + '.' + ext;
   }
 
-  function uploadBase64ToImgbb(base64, name) {
+  function uploadBase64ToImgbb(base64, name, signal) {
     var apiKey = OrderConfig.IMGBB_API_KEY;
     if (!apiKey || apiKey === 'YOUR_IMGBB_API_KEY') {
       return Promise.reject(new Error('imgbb api key not configured'));
@@ -149,7 +149,9 @@
     form.append('key', apiKey);
     form.append('image', base64);
     if (name) form.append('name', name);
-    return fetch('https://api.imgbb.com/1/upload', { method: 'POST', body: form })
+    var options = { method: 'POST', body: form };
+    if (signal) options.signal = signal;
+    return fetch('https://api.imgbb.com/1/upload', options)
       .then(function (res) { return res.json(); })
       .then(function (json) {
         if (!json.success || !json.data) {
@@ -163,10 +165,10 @@
       });
   }
 
-  function uploadFile(file, uploadName) {
+  function uploadFile(file, uploadName, signal) {
     return compressImage(file)
       .then(readFileAsBase64)
-      .then(function (base64) { return uploadBase64ToImgbb(base64, uploadName); });
+      .then(function (base64) { return uploadBase64ToImgbb(base64, uploadName, signal); });
   }
   function validateFile(file) {
     if (!file) return '이미지를 선택해주세요.';

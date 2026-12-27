@@ -2,6 +2,7 @@ import { icon } from './icons.js';
 import { presets, categories } from './presets.js';
 import { last, round, locks, types, modes } from './project.js';
 import { footLimit } from './geometry.js';
+import { radialPosition } from './geo-curves.js';
 
 export const label = {
   perspective: '3D 보기',
@@ -31,9 +32,22 @@ export const button = (act, text, ico = '', cls = '', extra = '') =>
 const options = (key, keys, labels, current) =>
   `<div class="options">${keys.map((k, i) => button(key + ':' + k, labels[i], '', '', `aria-pressed="${current === k}"`)).join('')}</div>`;
 function num(key, title, value, min, max, step = 0.1, unit = 'mm', locked = false, slider = true) {
+  // Keep a plate's typical 15–35 mm heights accessible to a fingertip.
+  // The adjacent number input always retains the full engineering range.
+  const span = {
+    height: Math.max(50, Math.ceil(value / 100) * 150),
+    width: Math.ceil(value / 100) * 140,
+    depth: Math.ceil(value / 100) * 140,
+    wall: 12,
+    floor: 16,
+    footH: 30,
+  }[key];
+  const rail = span
+    ? Math.min(max, Math.max(value <= 45 && key === 'height' ? 60 : span, Math.ceil(value)))
+    : max;
   return `<div class="field"><label for="num-${key}">${title}</label><span class="value">
     <input id="num-${key}" data-key="${key}" type="number" inputmode="${min < 0 ? 'decimal' : step === 1 ? 'numeric' : 'decimal'}" min="${min}" max="${max}" value="${round(value)}" step="any" ${disabled(locked)}><small>${unit}</small></span>
-    ${slider ? `<input aria-label="${title} 조절" type="range" min="${min}" max="${max}" step="${step}" data-key="${key}" value="${round(value)}" ${disabled(locked)}>` : ''}</div>`;
+    ${slider ? `<input aria-label="${title} 조절" type="range" min="${min}" max="${rail}" step="${step}" data-key="${key}" value="${round(value)}" ${disabled(locked)}>` : ''}</div>`;
 }
 export function gallery(category, preset) {
   const cats = categories
@@ -156,10 +170,11 @@ function topPanel(m, i, slice) {
     ['custom', '자유형'],
   ];
   const selected = poly && s.count <= 6 ? 'polygon' + s.count : s.kind;
+  const metric = p ? radialPosition(m, i, slice) : null;
   const advanced = `
     <label class="check"><input data-key="symmetry" type="checkbox" ${s.symmetry ? 'checked' : ''}> 대칭 편집</label>
     ${num('points', '제어점 수', n, s.symmetry ? s.count : 3, s.symmetry ? Math.floor(64 / s.count) * s.count : 64, s.symmetry ? s.count : 1, '개')}
-    ${p ? num('radial', '선택한 점의 배율', p.radius * 100, 55, 145, 0.1, '%') : '<p>윗면에서 점을 선택하면 배율을 조절할 수 있어요.</p>'}
+    ${p ? num('radialMM', '선택한 점의 반지름', metric.value, round(metric.min), round(metric.max), 0.1, 'mm', metric.gain < 0.01, false) + num('radial', '선택한 점의 배율', p.radius * 100, 55, 145, 0.1, '%') : '<p>윗면에서 점을 선택하면 반지름과 배율을 조절할 수 있어요.</p>'}
     ${!s.symmetry && p ? num('angle', '선택한 점의 각도', p.angle, i ? round(s.points[i - 1].angle + 1) : 0, i === n - 1 ? 359 : round(s.points[i + 1].angle - 1), 0.1, '°') : ''}
     <p>대칭 편집을 켜면 첫 구간의 점을 반복합니다. 끄면 각 점을 따로 움직일 수 있습니다.</p>`;
   const layers = `

@@ -1,16 +1,23 @@
-// node tests/endurance.mjs. Uses Chrome and the same optional PLAYWRIGHT_PATH
+// node tests/endurance.mjs [--webkit]. Uses the same optional PLAYWRIGHT_PATH
 // as browser.mjs. All responses are local fixtures, including the JS modules.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 
 const require = createRequire(import.meta.url);
-const { chromium, devices } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
-const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] });
+const batches = Number(process.env.ENDURANCE_BATCHES ?? 4);
+if (!Number.isSafeInteger(batches) || batches < 1 || batches > 1000)
+  throw Error('ENDURANCE_BATCHES must be an integer from 1 to 1000');
+const timeout = Math.max(90000, 10000 * batches);
+const { chromium, webkit, devices } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
+const wk = process.argv.includes('--webkit');
+const browser = wk
+  ? await webkit.launch()
+  : await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] });
 
 async function exercise() {
   const page = await browser.newPage({
-    ...devices['Pixel 7'],
+    ...devices[wk ? 'iPhone 15' : 'Pixel 7'],
     locale: 'ko-KR',
     reducedMotion: 'reduce',
     serviceWorkers: 'block',
@@ -41,9 +48,10 @@ async function exercise() {
     return route.abort();
   });
   await page.goto(origin);
-  const cdp = await page.context().newCDPSession(page);
+  const cdp = wk ? null : await page.context().newCDPSession(page);
   const heapKiB = [];
   async function sampleHeap() {
+    if (!cdp) return;
     await cdp.send('HeapProfiler.collectGarbage');
     const { usedSize } = await cdp.send('Runtime.getHeapUsage');
     heapKiB.push(Math.round(usedSize / 1024));
@@ -121,7 +129,7 @@ async function exercise() {
   let elapsed = 0,
     last;
   await sampleHeap();
-  for (let i = 0; i < 576; i += 144) {
+  for (let i = 0; i < 144 * batches; i += 144) {
     const result = await page.evaluate((first) => window.batch(first), i);
     assert.equal(result.frames, 144, 'one render per edit');
     times.push(...result.times);
@@ -137,16 +145,25 @@ async function exercise() {
   assert.deepEqual(errors, []);
   times.sort((a, b) => a - b);
   const percentile = (fraction) => +times[Math.ceil(fraction * times.length) - 1].toFixed(2);
-  console.log('Pixel 7 emulation, Chrome, local modules', {
-    setup,
-    last,
-    changes: times.length,
-    elapsedMs: Math.round(elapsed),
-    heapKiB,
-    editToAnimationFrameMs: { median: percentile(0.5), p95: percentile(0.95), max: percentile(1) },
-    idleFramesIn800ms: 0,
-    disposed,
-  });
+  console.log(
+    wk ? 'iPhone 15 emulation, WebKit, local modules' : 'Pixel 7 emulation, Chrome, local modules',
+    {
+      setup,
+      last,
+      changes: times.length,
+      elapsedMs: Math.round(elapsed),
+      heapAfterGC: cdp
+        ? { firstKiB: heapKiB[0], lastKiB: heapKiB.at(-1), peakKiB: Math.max(...heapKiB) }
+        : null,
+      heapKiB:
+        heapKiB.length <= 20
+          ? heapKiB
+          : heapKiB.filter((_, index) => index % Math.ceil(batches / 10) === 0),
+      editToAnimationFrameMs: { median: percentile(0.5), p95: percentile(0.95), max: percentile(1) },
+      idleFramesIn800ms: 0,
+      disposed,
+    }
+  );
 }
 
 let timer;
@@ -154,7 +171,7 @@ try {
   await Promise.race([
     exercise(),
     new Promise((_, reject) => {
-      timer = setTimeout(() => reject(Error('Endurance run exceeded 90 s')), 90000);
+      timer = setTimeout(() => reject(Error(`Endurance run exceeded ${timeout / 1000} s`)), timeout);
     }),
   ]);
 } finally {

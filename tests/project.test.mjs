@@ -13,8 +13,25 @@ import {
   History,
 } from '../studio/project.js';
 import { edit, setPattern } from '../studio/edit.js';
+import { radialPosition } from '../studio/geo-curves.js';
 
 const close = (a, b) => assert.ok(Math.abs(a - b) < 0.01, `${a} vs ${b}`);
+test('Actual radial input in mm inverts rotation, Y scale, falloff and twist', () => {
+  const m = createModel('rice');
+  Object.assign(m.section, {
+    mode: 'rise',
+    rotation: 17,
+    twist: 40,
+    scaleY: 0.87,
+    aspect: 1.16,
+    kind: 'flower',
+  });
+  const pos = () => radialPosition(m, 3, 0.55);
+  const target = pos().value + 3.4;
+  edit(m, 'radialMM', target, { slice: 0.55, top: 3 });
+  close(pos().value, target);
+  assert.throws(() => edit(m, 'radialMM', target, { slice: 0, top: 3 }));
+});
 test('All 16 recipes survive checked JSON round trips and have independent state', () => {
   for (const { id } of presets) {
     const a = createModel(id),
@@ -126,6 +143,15 @@ test('Single history item per gesture, redo invalidation and 80-state cap', () =
 });
 test('Reject malformed, non-finite or dangerously large projects before tessellation', () => {
   for (const change of [
+    (m) => {
+      delete m.preset;
+    },
+    (m) => {
+      m.section.points[7].radius = 1.3;
+    },
+    (m) => {
+      m.section.points[7].angle += 2;
+    },
     (m) => {
       m.section.points = [];
     },

@@ -1,5 +1,7 @@
 import { Viewport } from './viewport.js';
+import { updateControls, updateNavigation } from './controls.js';
 import { buildMesh, footLimit, radiusAt } from './geometry.js';
+import { radialPosition } from './geo-curves.js';
 import { presets, categories, createModel } from './presets.js';
 import {
   checkProject,
@@ -23,11 +25,13 @@ import { menu, help, resetDialog, photo, exportDialog, download } from './dialog
 const $ = (id) => document.getElementById(id);
 const action = (id) => document.querySelector('[data-act="' + id + '"]');
 const mobile = matchMedia('(max-width:900px), (max-width:1024px) and (max-height:550px)');
+const landscape = matchMedia('(max-width:1024px) and (orientation:landscape) and (max-height:550px)');
 const history = new History();
 const ui = {
   view: 'perspective',
   tool: mobile.matches ? 'presets' : 'dimensions',
   grid: true,
+  cut: true,
   compare: false,
   slice: 1,
   front: -1,
@@ -66,7 +70,9 @@ function refresh() {
   $('name').textContent = model.name;
   action('undo').disabled = !history.past.length;
   action('redo').disabled = !history.future.length;
-  for (const id of ['grid', 'compare']) action(id).setAttribute('aria-pressed', ui[id]);
+  action('cut').hidden = ui.view === 'perspective';
+  action('compare').hidden = ui.view !== 'perspective';
+  for (const id of ['grid', 'compare', 'cut']) action(id).setAttribute('aria-pressed', ui[id]);
 }
 function fillSlider(el) {
   el.style.setProperty('--fillPos', ((100 * (el.valueAsNumber - el.min)) / (el.max - el.min) || 0) + '%');
@@ -75,11 +81,7 @@ function inspector(keep = true) {
   const container = $('inspector');
   const scroller = mobile.matches ? container : $('right');
   const scroll = keep ? scroller.scrollTop : 0;
-  const states = keep ? [...container.querySelectorAll('details')].map((a) => a.open) : [];
-  container.innerHTML = panel(model, d, ui);
-  container.querySelectorAll('details').forEach((a, i) => {
-    if (i < states.length) a.open = states[i];
-  });
+  updateControls(container, panel(model, d, ui), keep);
   container.querySelectorAll('input[type=range]').forEach(fillSlider);
   scroller.scrollTop = scroll;
 }
@@ -89,12 +91,18 @@ function render(keep = true) {
   document
     .querySelector('.grip')
     .setAttribute('aria-label', ui.tool === 'presets' ? '프리셋 닫기' : '편집창 크기 변경');
-  $('presets').innerHTML = ready ? '' : gallery(ui.category, model.preset);
-  $('tools').innerHTML = toolList(ui.tool);
-  $('mobileTools').innerHTML = toolList($('right').classList.contains('closed') ? '' : ui.tool, true);
-  $('views').innerHTML = Object.keys(toolForView)
-    .map((k) => button('view:' + k, label[k], k, '', `aria-pressed="${ui.view === k}"`))
-    .join('');
+  updateNavigation($('presets'), ready ? '' : gallery(ui.category, model.preset));
+  updateNavigation($('tools'), toolList(ui.tool));
+  updateNavigation(
+    $('mobileTools'),
+    toolList($('right').classList.contains('closed') ? '' : ui.tool, true)
+  );
+  updateNavigation(
+    $('views'),
+    Object.keys(toolForView)
+      .map((k) => button('view:' + k, label[k], k, '', `aria-pressed="${ui.view === k}"`))
+      .join('')
+  );
   inspector(keep);
   refresh();
 }
@@ -176,13 +184,14 @@ function undo(redo) {
   autosave();
   render(!changed);
 }
-function switchView(view, tool = toolForView[view]) {
+function switchView(view, tool = toolForView[view], full = false) {
   finish();
   ui.view = view;
   ui.tool = tool;
   ui.compare = false;
   if (view === 'front' && ui.front < 0) ui.front = Math.floor(model.profile.length / 2);
   $('right').classList.remove('closed', 'fold', 'tall');
+  if (full && mobile.matches && !landscape.matches) $('right').classList.add('closed');
   render(false);
 }
 function select(index) {
@@ -205,7 +214,12 @@ function drag(index, values) {
     refresh();
     const p = model.profile[index];
     const changes =
-      ui.view === 'front' ? { r: p.r, z: p.z } : { radial: model.section.points[index].radius * 100 };
+      ui.view === 'front'
+        ? { r: p.r, z: p.z }
+        : {
+            radial: model.section.points[index].radius * 100,
+            radialMM: radialPosition(model, index, ui.slice).value,
+          };
     for (const [key, value] of Object.entries(changes)) {
       const field = $('num-' + key);
       if (field) field.value = round(value);
@@ -220,11 +234,16 @@ function handle(id) {
   const i = Number(v);
   switch (cmd) {
     case 'view':
-      switchView(v);
+      switchView(v, toolForView[v], v === 'perspective');
       break;
     case 'tool':
       if (v === 'export') return handle('export');
-      if (mobile.matches && ui.tool === v && !$('right').classList.contains('closed')) {
+      if (
+        mobile.matches &&
+        !landscape.matches &&
+        ui.tool === v &&
+        !$('right').classList.contains('closed')
+      ) {
         $('right').classList.add('closed');
         render();
         break;
@@ -287,6 +306,10 @@ function handle(id) {
       break;
     case 'grid':
       ui.grid = !ui.grid;
+      refresh();
+      break;
+    case 'cut':
+      ui.cut = !ui.cut;
       refresh();
       break;
     case 'compare':
@@ -376,8 +399,8 @@ function onInput(el, final) {
     }
   }
   if (final) {
-    finish();
-    inspector();
+    if (before) finish();
+    else inspector();
   } else if (el.type === 'range') {
     fillSlider(el);
     $('num-' + key).value = value;
@@ -388,7 +411,41 @@ function boundsAtStart() {
   if (startBounds?.before !== before) startBounds = { before, d };
   return startBounds.d;
 }
+function bindSheet() {
+  const grip = document.querySelector('.grip'),
+    sheet = $('right');
+  let start = null,
+    swiped = false;
+  grip.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary) return;
+    start = { id: e.pointerId, y: e.clientY };
+    swiped = false;
+    grip.setPointerCapture(e.pointerId);
+  });
+  grip.addEventListener('pointercancel', () => {
+    start = null;
+  });
+  grip.addEventListener('pointerup', (e) => {
+    if (start?.id !== e.pointerId) return;
+    const dy = e.clientY - start.y;
+    start = null;
+    if (Math.abs(dy) < 22) return;
+    swiped = true;
+    if (dy < 0) {
+      if (ui.tool !== 'presets') sheet.classList.add('tall');
+    } else if (sheet.classList.contains('tall')) sheet.classList.remove('tall');
+    else {
+      sheet.classList.add('closed');
+      render();
+    }
+  });
+  grip.addEventListener('click', (e) => {
+    if (swiped && e.detail) e.stopPropagation();
+    swiped = false;
+  });
+}
 function bind() {
+  bindSheet();
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-act]');
     if (b && !b.disabled) handle(b.dataset.act);
@@ -446,6 +503,10 @@ function bind() {
     $('right').classList.remove('closed', 'tall');
     if (!mobile.matches && ui.tool === 'presets') ui.tool = 'dimensions';
     render(false);
+  });
+  landscape.addEventListener('change', () => {
+    $('right').classList.remove('closed', 'tall');
+    render();
   });
   window.addEventListener('pagehide', () => {
     if (before) finish();

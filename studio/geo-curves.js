@@ -159,3 +159,21 @@ export function footLimit(model) {
   // Leave an annulus under the body so no foot seam collapses to zero area.
   return Math.floor((2 * model.profile[0].r * smallest - 0.2) * 10) / 10;
 }
+
+// At a control angle the actual radius is offset + multiplier * gain.
+// For partial height effects the offset can be nonzero, and the gain can
+// disappear altogether. Use this mapping for both dragging and mm entry.
+export function radialMetric(model, worldAngle, t) {
+  const base = radiusAt(model.profile, model.profile.at(-1).z * t);
+  const plain = { ...model.section, points: [] };
+  const zero = { ...plain, points: [{ angle: 0, radius: 0 }] };
+  const offset = base * sectionRadius(zero, worldAngle, t);
+  const gain = base * sectionRadius(plain, worldAngle, t) - offset;
+  return { offset, gain, min: offset + 0.55 * gain, max: offset + 1.45 * gain };
+}
+export function radialPosition(model, index, t) {
+  const point = model.section.points[index];
+  const angle = sectionAngle(model.section, point.angle, t);
+  const metric = radialMetric(model, angle, t);
+  return { ...metric, value: metric.offset + metric.gain * point.radius };
+}

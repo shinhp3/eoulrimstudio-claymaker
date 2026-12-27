@@ -87,14 +87,15 @@ export class Viewport {
     const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2400000 / (w * h)));
     const compare = options.compare && rig.view === 'perspective';
     stage.setModel(model, mesh);
-    const camera = rig.frame(model, stage.bounds, w, h, compare, this.input.dragging);
-    stage.draw(camera, rig, dpr, options.grid, compare);
+    const camera = rig.frame(model, stage.bounds, w, h, compare, this.input.dragging, options.inspection);
+    const renderRatio = Math.min(dpr, stage.budget.ratio, Math.sqrt(stage.budget.pixels / (w * h)));
+    stage.draw(camera, rig, renderRatio, options.grid, compare, options.inspection);
     if (overlay.width !== Math.round(w * dpr)) overlay.width = Math.round(w * dpr);
     if (overlay.height !== Math.round(h * dpr)) overlay.height = Math.round(h * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
     this.handles =
-      rig.view === 'perspective' ? [] : drawEditor(ctx, rig, model, options, this.input.dragging);
+      rig.view === 'perspective' ? [] : drawEditor(ctx, rig, model, options, this.input.dragging, mesh);
   }
 
   // Render and read synchronously in one frame; preserveDrawingBuffer is not

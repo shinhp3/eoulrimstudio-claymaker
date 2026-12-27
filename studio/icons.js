@@ -5,6 +5,7 @@ const paths = {
   export: 'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
   open: 'M3 19V5h7l2 3h9v11ZM3 19l3-8h15',
   grid: 'M3 3h18v18H3zM9 3v18m6 0V3M3 9h18M3 15h18',
+  cut: 'M3 4h3v11h12V4h3v15H3zM12 2v5m0 4v3m0 4v4',
   cup: 'M5 4h14l-2 17H7L5 4Zm0 3h14',
   fit: 'M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5',
   plus: 'M5 12h14M12 5v14',

@@ -108,6 +108,16 @@ test('Coplanar crossings with no contained vertices, and folds along a shared ed
   assert.equal(firstCollision(points, [0, 1, 2, 1, 0, 5], [0, 0, 1, 0, 0, 1]), null);
 });
 
+test('All 16 fine presets preserve the dimensions and validate without repair', () => {
+  for (const { id } of presets) {
+    const m = createModel(id);
+    const fine = exportSTL(buildMesh(m, 'fine'));
+    const ref = validateMesh(buildMesh(m, 'preview'));
+    assert.ok(fine.ok, id + ' ' + fine.errors.join(' '));
+    assert.equal(fine.removedFaces + fine.weldedVertices, 0);
+    for (const k of ['width', 'depth', 'height']) near(fine.bounds[k], ref.bounds[k], 0.02);
+  }
+});
 test('All 16 standard presets pass strict raw mesh validation with no repairs', () => {
   for (const p of presets) {
     const mesh = buildMesh(createModel(p.id), 'standard');

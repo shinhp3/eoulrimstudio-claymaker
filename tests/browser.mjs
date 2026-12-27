@@ -5,13 +5,16 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { buildMesh } from '../studio/geometry.js';
 import { bounds } from '../studio/project.js';
 
 const require = createRequire(resolve('package.json'));
 const { chromium, webkit, devices } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
 const wk = process.argv.includes('--webkit');
-const url = new URL('http://127.0.0.1:4173/studio.html');
+const url = process.env.PORTABLE_HTML
+  ? pathToFileURL(resolve(process.env.PORTABLE_HTML))
+  : new URL('http://127.0.0.1:4173/studio.html');
 const output = process.env.BROWSER_OUT;
 const engine = wk ? 'webkit' : 'chrome';
 if (output) await mkdir(output, { recursive: true });
@@ -50,8 +53,8 @@ function inspectSTL(data, model) {
 
 // Find the solid selected marker on the rendered editing canvas, including
 // the magnified plate inset. The test never modifies editor state directly.
-async function selectedMarker(canvas) {
-  return canvas.evaluate((el) => {
+async function selectedMarker(canvas, rightmost = false) {
+  return canvas.evaluate((el, rightmost) => {
     const { width: w, height: h } = el;
     const pixels = el.getContext('2d').getImageData(0, 0, w, h).data;
     const rect = el.getBoundingClientRect(),
@@ -65,6 +68,14 @@ async function selectedMarker(canvas) {
         pixels[i + 3] > 245
       );
     }
+    if (rightmost) {
+      for (let x = w - 1; x > w / 2; x--) {
+        for (let y = Math.floor(h / 2 - 12 * dpr); y <= h / 2 + 12 * dpr; y++) {
+          if (accent(x, y)) return { x: rect.left + x / dpr - 4, y: rect.top + y / dpr };
+        }
+      }
+      throw new Error('Missing right petal');
+    }
     const r = Math.round(3 * dpr);
     for (let y = r; y < h - r; y++)
       for (let x = r; x < w - r; x++) {
@@ -73,7 +84,7 @@ async function selectedMarker(canvas) {
         }
       }
     throw new Error('Selected handle was not rendered.');
-  });
+  }, rightmost);
 }
 
 try {
@@ -211,6 +222,27 @@ try {
   await setNumber('count', 6);
   await setNumber('bulge', 14);
   await setNumber('sharp', 62);
+  const six = await project();
+  const tip = await selectedMarker(canvas, true);
+  const pull = () => gesture([tip], [{ x: tip.x - 14, y: tip.y }]);
+  await pull();
+  const linked = (await project()).section.points;
+  assert.ok(linked[0].radius < 0.99, 'petal drag did not reach the tip');
+  assert.ok(
+    linked.every((p, i) => p.radius === (i % 2 ? 1 : linked[0].radius)),
+    'repeated petal edits'
+  );
+  await tap('undo');
+  await page.locator('#inspector summary').filter({ hasText: '대칭 및 제어점' }).tap();
+  await page.locator('input[data-key="symmetry"]').tap();
+  await frames();
+  await pull();
+  const free = (await project()).section.points;
+  assert.ok(free[0].radius < 0.99 && free.slice(1).every((p) => p.radius === 1), 'independent radial edit');
+  await tap('undo');
+  await tap('undo');
+  assert.deepEqual(await project(), six, 'two undos restore symmetry and all radii');
+  console.log(engine, 'symmetric and independent petal drags passed');
   await tap('view:perspective');
   await frames();
   const box = await canvas.boundingBox();
@@ -255,6 +287,17 @@ try {
   await page.locator('#dialog').waitFor({ state: 'hidden' });
   await frames();
   assert.deepEqual(await project(), saved, 'JSON reimport');
+  const invalid = { ...saved };
+  delete invalid.preset;
+  await menu();
+  const [badFile] = await Promise.all([page.waitForEvent('filechooser'), tap('load', '#dialog')]);
+  await badFile.setFiles({
+    name: 'broken.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(invalid)),
+  });
+  await page.locator('#notice').filter({ hasText: '프로젝트 파일' }).waitFor();
+  assert.deepEqual(await project(), saved, 'a rejected import must keep the previous model');
   console.log(engine, 'pinch + orbit, autosave, reset and JSON passed');
 
   await tool('export');
@@ -273,6 +316,10 @@ try {
   );
   const label = await page.locator('#result').innerText();
   assert.match(label, /검사 통과/);
+  await page.locator('#support summary').tap();
+  await page.locator('#inspection canvas').first().waitFor();
+  await frames();
+  assert.equal(await page.locator('#inspection canvas').count(), 2);
   const file = await download('download');
   assert.equal(file.name, 'six-petals-master-15pct.stl');
   const printed = inspectSTL(file.data, saved);

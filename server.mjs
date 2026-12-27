@@ -12,9 +12,9 @@ const types = {
   '.woff2': 'font/woff2',
 };
 const server = createServer(async (req, res) => {
-  const route = new URL(req.url, 'http://127.0.0.1').pathname;
-  const file = route === '/' ? 'studio.html' : route.slice(1);
   try {
+    const route = new URL(req.url, 'http://127.0.0.1').pathname;
+    const file = route === '/' ? 'studio.html' : route.slice(1);
     if (
       !/^(?:(?:js|css|studio|assets)\/(?:[\w-]+\/)*[\w.-]+|(?:studio|order|index)\.html)$/.test(file) ||
       !types[extname(file)]

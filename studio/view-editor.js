@@ -1,4 +1,6 @@
 import { radiusAt, sectionRadius, sectionAngle } from './geometry.js';
+import { radialMetric } from './geo-curves.js';
+import { verticalSection, horizontalSection as horizontalCut } from './sections.js';
 
 const tau = Math.PI * 2;
 const accent = '#aa5839';
@@ -125,7 +127,25 @@ function dimensions(ctx, rig, left, right, top, bottom, note) {
   if (note && !low) label(ctx, (left + right) / 2, top - 28, note, accent);
 }
 
-function frontSection(ctx, rig, model, detail = false) {
+function cutSurface(ctx, rig, paths) {
+  ctx.beginPath();
+  for (const path of paths) {
+    for (let i = 0; i < path.length; i++) {
+      const x = rig.x + path[i][0] * rig.scale,
+        y = rig.y - path[i][1] * rig.scale;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+  }
+  ctx.fillStyle = '#d8bda4';
+  ctx.fill('evenodd');
+  ctx.strokeStyle = '#98725b';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+}
+
+function frontSection(ctx, rig, model, detail = false, mesh = null) {
   const { profile, footH } = model;
   const { x, y, scale } = rig;
   const Y = (z) => y - (z + footH) * scale;
@@ -149,17 +169,20 @@ function frontSection(ctx, rig, model, detail = false) {
   const mirror = contour.map(([px, py]) => [x * 2 - px, py]);
   const top = contour.at(-1)[1],
     bottom = contour[0][1];
-  line(ctx, mirror, '#8f7765', 1.4);
-  line(ctx, [mirror.at(-1), contour.at(-1)], '#8f7765');
-  line(ctx, [mirror[0], contour[0]], '#8f7765');
-  line(ctx, contour, accent, 2.2);
+  if (mesh) cutSurface(ctx, rig, [verticalSection(mesh)]);
+  else {
+    line(ctx, mirror, '#8f7765', 1.4);
+    line(ctx, [mirror.at(-1), contour.at(-1)], '#8f7765');
+    line(ctx, [mirror[0], contour[0]], '#8f7765');
+  }
   const extent = Math.max(...profile.map((p) => p.r)) * scale;
   const nominal =
     model.section.kind !== 'circle' ||
     model.section.aspect !== 1 ||
     (model.section.scaleY ?? 1) !== 1 ||
     model.section.points.some((p) => p.radius !== 1);
-  dimensions(ctx, rig, x - extent, x + extent, top, footH ? y : bottom, nominal ? '기준 단면' : '');
+  line(ctx, contour, accent, 2.2, Boolean(mesh && nominal));
+  dimensions(ctx, rig, x - extent, x + extent, top, footH ? y : bottom, nominal ? '기준 지름' : '');
   return handles;
 }
 
@@ -208,7 +231,7 @@ function rimDetail(ctx, rig, model, selected) {
   return handles;
 }
 
-function horizontalSection(ctx, rig, model, slice) {
+function horizontalSection(ctx, rig, model, slice, mesh) {
   const { profile, section } = model;
   const { x, y, scale } = rig;
   const z = slice * profile.at(-1).z;
@@ -228,7 +251,8 @@ function horizontalSection(ctx, rig, model, slice) {
     bottom = Math.max(bottom, py);
     outline.push([px, py]);
   }
-  line(ctx, outline, accent, 2.1, false, '#a8583814');
+  if (mesh) cutSurface(ctx, rig, horizontalCut(mesh, z + model.footH));
+  line(ctx, outline, accent, 2.1, false, mesh ? '#a8583800' : '#a8583814');
   dimensions(ctx, rig, left, right, top, bottom, '높이 ' + mm(z + model.footH));
   return section.points.map(({ angle, radius }) => {
     const a = sectionAngle(section, angle, slice);
@@ -277,12 +301,19 @@ function marker(ctx, point, selected) {
 
 /** Draw the editable, nominal front profile or a real slice at a single Z.
  * The projected clay stays visible, desaturated, behind the editing plane. */
-export function drawEditor(ctx, rig, model, options, dragging) {
+export function drawEditor(ctx, rig, model, options, dragging, mesh) {
   const { selected, grid, slice, view } = options;
   ctx.lineJoin = ctx.lineCap = 'round';
   const front = view === 'front';
+  const cut = options.cut ? mesh : null;
+  if (cut) {
+    ctx.fillStyle = '#efeee9ad';
+    ctx.fillRect(0, 0, rig.w, rig.h);
+  }
   guides(ctx, rig, grid, front);
-  const handles = front ? frontSection(ctx, rig, model) : horizontalSection(ctx, rig, model, slice);
+  const handles = front
+    ? frontSection(ctx, rig, model, false, cut)
+    : horizontalSection(ctx, rig, model, slice, cut);
   const p = handles[selected];
   if (p)
     line(
@@ -321,8 +352,5 @@ export function drawEditor(ctx, rig, model, options, dragging) {
 // Fraction of an actual display radius moved by one multiplier unit. Use
 // exactly the same polar evaluator as the loft, including taper and twist.
 export function radialGain(model, handle, slice, scale) {
-  const section = { ...model.section, points: [] };
-  const zero = { ...section, points: [{ angle: 0, radius: 0 }] };
-  const gain = sectionRadius(section, handle.angle, slice) - sectionRadius(zero, handle.angle, slice);
-  return gain * scale * radiusAt(model.profile, model.profile.at(-1).z * slice);
+  return radialMetric(model, handle.angle, slice).gain * scale;
 }

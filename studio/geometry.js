@@ -1,5 +1,6 @@
 import { radiusAt, sectionRadius, footLimit } from './geo-curves.js';
 import { offsetWall } from './geo-offset.js';
+import { supportSamples } from './geo-extents.js';
 
 export { radiusAt, sectionRadius, sectionAngle, sectionInfluence, footLimit } from './geo-curves.js';
 
@@ -72,7 +73,7 @@ function checkInput({ profile, section, wall, floor, footH, footD }) {
 
 // Sample at every knot, floor, and height effect boundary. Extra rows are
 // distributed by normalized profile length so shallow plates keep detail.
-function elevations({ profile, section, floor, footH }, rows, minSteps) {
+function elevations({ profile, section, floor, footH }, rows, minSteps, supports) {
   const height = profile.at(-1).z;
   const radius = Math.max(...profile.map((p) => p.r));
   const { from, to, mode } = section;
@@ -86,6 +87,7 @@ function elevations({ profile, section, floor, footH }, rows, minSteps) {
     add(to * height);
     if (mode === 'band') add((from + to) * 0.5 * height);
   }
+  for (const sample of supports) add(sample.z);
   anchors.sort((a, b) => a - b);
   const lengths = anchors
     .slice(1)
@@ -97,7 +99,7 @@ function elevations({ profile, section, floor, footH }, rows, minSteps) {
   for (let i = 0; i < lengths.length; ++i) {
     const a = anchors[i],
       b = anchors[i + 1];
-    const count = Math.max(minSteps, Math.ceil((rows * lengths[i]) / total));
+    const count = Math.max(lengths[i] < 0.01 ? 1 : minSteps, Math.ceil((rows * lengths[i]) / total));
     for (let k = 0; k < count; ++k) zs.push(a + ((b - a) * k) / count);
   }
   zs.push(height);
@@ -106,7 +108,7 @@ function elevations({ profile, section, floor, footH }, rows, minSteps) {
 
 // Align samples to pattern peaks at the mouth before the world Y stretch.
 // Uniform *world* angles can miss a pointed, rotated petal by several mm.
-function angularGrid(section, count, circular) {
+function angularGrid(section, count, circular, supports) {
   const step = 360 / count,
     turn = Math.PI * 2;
   const phase = circular ? 0 : section.rotation + section.twist;
@@ -119,6 +121,7 @@ function angularGrid(section, count, circular) {
       if (!angles.some((b) => Math.abs(a - b) < 0.01 || Math.abs(a - b) > 359.99)) angles.push(a);
     };
     for (let i = 0; i < 360; i += 90) include(i);
+    for (const sample of supports) include(sample.angle);
     for (const p of section.points) {
       if (p.radius !== 1) include((((p.angle + phase) % 360) + 360) % 360);
     }
@@ -134,16 +137,32 @@ function angularGrid(section, count, circular) {
 
 function makeRings(model, quality) {
   const { profile, section, footH, wall } = model;
-  const [cols, rows, minSteps] = qualitySettings[quality];
+  let [cols, rows, minSteps] = qualitySettings[quality];
   const circular =
     (section.scaleY ?? 1) === 1 &&
     section.aspect === 1 &&
     ['circle', 'ellipse', 'custom'].includes(section.kind) &&
     section.points.every((p) => p.radius === 1);
   const period = circular ? 4 : section.count * (section.count % 2 ? 4 : 2);
-  const angles = angularGrid(section, Math.ceil(cols / period) * period, circular);
+  const supports = circular || quality === 'draft' ? [] : supportSamples(model);
+  if ((quality === 'standard' || quality === 'fine') && !circular) {
+    const qualityScale = quality === 'fine' ? 1.55 : 1;
+    const frequency = ['flower', 'wave', 'polygon'].includes(section.kind) ? section.count : 2;
+    const detail = section.kind === 'flower' ? 24 + section.sharp * 12 : 24;
+    cols = Math.max(cols, Math.min(432, Math.ceil(frequency * detail)) * qualityScale);
+    // Keep adjacent rings close when a sharp lobe moves through a band.
+    // Bound the per-worker allocation on phones, even at 16 petals / 180°.
+    rows = Math.max(
+      rows,
+      Math.min(
+        quality === 'fine' ? 204 : 156,
+        Math.ceil(((Math.abs(section.twist) * frequency) / 360) * 38 * qualityScale)
+      )
+    );
+  }
+  const angles = angularGrid(section, Math.ceil(cols / period) * period, circular, supports);
   const n = angles.length;
-  const { levels, floorIndex } = elevations(model, rows, minSteps);
+  const { levels, floorIndex } = elevations(model, rows, minSteps, supports);
   const height = profile.at(-1).z;
   const outer = new Float64Array(n * levels.length);
   const minima = new Float64Array(levels.length);

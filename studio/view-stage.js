@@ -2,17 +2,28 @@ import * as THREE from './vendor/three.module.js';
 
 const BG = 0xefeee9;
 
+// These browser hints are optional. Keep all handles, photos, model data and
+// exported geometry at their original resolution on every hardware tier.
+export function previewBudget(device) {
+  const low =
+    (device.deviceMemory > 0 && device.deviceMemory <= 4) ||
+    (device.hardwareConcurrency > 0 && device.hardwareConcurrency <= 4);
+  return low ? { ratio: 1.5, pixels: 1350000, webkit: 1024 } : { ratio: 2, pixels: 2400000, webkit: 1536 };
+}
+
 // Two soft studio panels, broad overhead fill and a much darker cavity.
 // Evaluate them analytically: no cube maps or postprocessing passes on phones.
 // These shaders work directly in the display-referred palette of the UI.
 const ceramic = () =>
   new THREE.ShaderMaterial({
+    extensions: { derivatives: true },
     uniforms: {
       tint: { value: new THREE.Color() },
       bodyH: { value: 73 },
       bodyR: { value: 36 },
       facing: { value: new THREE.Vector3() },
       diagram: { value: 0 },
+      inspection: { value: false },
     },
     vertexShader: `
     attribute float interior;
@@ -29,6 +40,7 @@ const ceramic = () =>
     fragmentShader: `
     uniform vec3 tint, facing;
     uniform float bodyH, bodyR, diagram;
+    uniform bool inspection;
     varying float inside;
     varying vec3 localP, worldP, worldN;
     float sq(float x) { return x*x; }
@@ -62,6 +74,12 @@ const ceramic = () =>
       rgb -= .5 * max(vec3(0.), rgb - .963);
       float grain = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711,.00584))));
       rgb += (grain - .5) * .016;
+      if (inspection) {
+        vec3 faceNormal=normalize(cross(dFdx(worldP),dFdy(worldP)));
+        if(faceNormal.z < -.70710678 && localP.z > .001) {
+          rgb=vec3(.94,.417,.15) * (.74+.26*upLight+.17*key);
+        }
+      }
       gl_FragColor = vec4(mix(rgb, vec3(.937,.933,.914), diagram),1.);
     }
   `,
@@ -152,6 +170,7 @@ function referenceCup() {
 
 export class Stage {
   constructor(canvas) {
+    this.budget = previewBudget(navigator);
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
     // WebKit can discard a composited WebGL layer after a backing-store
     // resize (for example when an inspector opens). Keep its pixel size
@@ -159,7 +178,7 @@ export class Stage {
     if ('WebKitPoint' in window || CSS.supports('-webkit-touch-callout: none')) {
       this.bufferSize = Math.round(
         Math.min(
-          1536,
+          this.budget.webkit,
           Math.max(1024, Math.min(window.innerWidth, window.innerHeight) * Math.min(2, devicePixelRatio))
         )
       );
@@ -207,7 +226,7 @@ export class Stage {
     mat.bodyR.value = this.bounds.radius;
   }
 
-  draw(camera, rig, dpr, grid, compare) {
+  draw(camera, rig, dpr, grid, compare, inspection = false) {
     const { radius, base, height } = this.bounds;
     const { renderer, clay, floor, cup } = this;
     const width = this.bufferSize || Math.round(rig.w * dpr);
@@ -220,6 +239,7 @@ export class Stage {
       cos = Math.cos(yaw);
     clay.material.uniforms.facing.value.set(sin, -cos, 0);
     clay.material.uniforms.diagram.value = camera.isPerspectiveCamera ? 0 : 0.51;
+    clay.material.uniforms.inspection.value = inspection;
     cup.visible = Boolean(compare && camera.isPerspectiveCamera);
     if (cup.visible) {
       cup.position.set(rig.cupX, rig.cupY, 0);

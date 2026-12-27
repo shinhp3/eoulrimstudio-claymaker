@@ -1,0 +1,132 @@
+{
+  "version": 2,
+  "preset": "plate",
+  "name": "평접시",
+  "color": "#f4eee3",
+  "wall": 3.2,
+  "floor": 4,
+  "footH": 0,
+  "footD": 89,
+  "profile": [
+    {
+      "r": 50.16181307996102,
+      "z": 0,
+      "type": "smooth",
+      "curve": 0.86,
+      "lock": "none",
+      "below": 1,
+      "above": 1
+    },
+    {
+      "r": 56.63430509027857,
+      "z": 1.6875,
+      "type": "smooth",
+      "curve": 0.86,
+      "lock": "none",
+      "below": 1,
+      "above": 1
+    },
+    {
+      "r": 63.36569678100882,
+      "z": 6.885,
+      "type": "smooth",
+      "curve": 0.86,
+      "lock": "none",
+      "below": 1,
+      "above": 1
+    },
+    {
+      "r": 75.24271961994154,
+      "z": 11.25,
+      "type": "smooth",
+      "curve": 0.86,
+      "lock": "none",
+      "below": 1,
+      "above": 1
+    },
+    {
+      "r": 80.90615012896939,
+      "z": 14.625,
+      "type": "smooth",
+      "curve": 0.86,
+      "lock": "none",
+      "below": 1,
+      "above": 1
+    },
+    {
+      "r": 83.33333463283847,
+      "z": 18,
+      "type": "smooth",
+      "curve": 0.86,
+      "lock": "none",
+      "below": 1,
+      "above": 1
+    }
+  ],
+  "section": {
+    "kind": "flower",
+    "count": 6,
+    "bulge": 0.14,
+    "dip": 0.08,
+    "aspect": 1,
+    "round": 0.4,
+    "sharp": 0.62,
+    "rotation": 0,
+    "twist": 0,
+    "scaleY": 1,
+    "mode": "all",
+    "from": 0,
+    "to": 1,
+    "symmetry": true,
+    "points": [
+      {
+        "angle": 0,
+        "radius": 1
+      },
+      {
+        "angle": 30,
+        "radius": 1
+      },
+      {
+        "angle": 60,
+        "radius": 1
+      },
+      {
+        "angle": 90,
+        "radius": 1
+      },
+      {
+        "angle": 120,
+        "radius": 1
+      },
+      {
+        "angle": 150,
+        "radius": 1
+      },
+      {
+        "angle": 180,
+        "radius": 1
+      },
+      {
+        "angle": 210,
+        "radius": 1
+      },
+      {
+        "angle": 240,
+        "radius": 1
+      },
+      {
+        "angle": 270,
+        "radius": 1
+      },
+      {
+        "angle": 300,
+        "radius": 1
+      },
+      {
+        "angle": 330,
+        "radius": 1
+      }
+    ]
+  }
+}

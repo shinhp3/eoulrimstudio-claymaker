@@ -1,0 +1,807 @@
+{
+  "versions": {
+    "bambu": "02.06.00.51",
+    "orca": "OrcaSlicer 2.5.4",
+    "prusa": "PrusaSlicer 2.9.8"
+  },
+  "units": "mm",
+  "layerHeight": 0.2,
+  "printSent": false,
+  "files": 13,
+  "successfulSlices": 39,
+  "manifoldSinglePart": true,
+  "maxAxisErrorMm": 0.0000033215331995961606,
+  "samples": 650290,
+  "records": [
+    {
+      "id": "cup",
+      "sha256": "f1c27b4f84d3cdbf993d9ab4e3279df04ea3fc6bc90673ee8badb84c121d7a66",
+      "resolution": "standard",
+      "scale": 1,
+      "boundsMm": {
+        "width": 76,
+        "depth": 76,
+        "height": 95
+      },
+      "triangles": 56832,
+      "vertices": 28418,
+      "volumeMm3": 82945.43063147162,
+      "targetWallMm": 3,
+      "floorMm": 5,
+      "wallSampleMm": {
+        "min": 2.9999975344792777,
+        "max": 3.0061955824383833,
+        "count": 39360
+      },
+      "slicers": {
+        "bambu": {
+          "xyzMm": [
+            76,
+            76,
+            95
+          ],
+          "layers": 475,
+          "gcodeBytes": 3651726,
+          "warnings": []
+        },
+        "orca": {
+          "xyzMm": [
+            76,
+            76,
+            95
+          ],
+          "layers": 475,
+          "gcodeBytes": 3706830,
+          "warnings": []
+        },
+        "prusa": {
+          "xyzMm": [
+            76,
+            76,
+            95
+          ],
+          "layers": 475,
+          "gcodeBytes": 18519832,
+          "warnings": []
+        }
+      }
+    },
+    {
+      "id": "plate",
+      "sha256": "f25214113f634030a577630df325aa9ad5a6cedc074f69504e82405a64373f3c",
+      "resolution": "standard",
+      "scale": 1,
+      "boundsMm": {
+        "width": 206,
+        "depth": 206,
+        "height": 16
+      },
+      "triangles": 51072,
+      "vertices": 25538,
+      "volumeMm3": 114178.00514652206,
+      "targetWallMm": 3,
+      "floorMm": 4,
+      "wallSampleMm": {
+        "min": 2.9997603881826316,
+        "max": 3.0041316118113977,
+        "count": 31872
+      },
+      "slicers": {
+        "bambu": {
+          "xyzMm": [
+            206,
+            206,
+            16
+          ],
+          "layers": 80,
+          "gcodeBytes": 3122931,
+          "warnings": []
+        },
+        "orca": {
+          "xyzMm": [
+            206,
+            206,
+            16
+          ],
+          "layers": 80,
+          "gcodeBytes": 3729678,
+          "warnings": []
+        },
+        "prusa": {
+          "xyzMm": [
+            206,
+            206,
+            16
+          ],
+          "layers": 80,
+          "gcodeBytes": 5591009,
+          "warnings": [
+            "print warning: Detected print stability issues:",
+            "Collapsing overhang, Loose extrusions",
+            "Consider enabling supports."
+          ]
+        }
+      }
+    },
+    {
+      "id": "deep-bowl",
+      "sha256": "e249f722ff54bfaa3c5301a9c8d3bacc3f362f187ffd7555453a20a3e2bc4048",
+      "resolution": "standard",
+      "scale": 1,
+      "boundsMm": {
+        "width": 164,
+        "depth": 164,
+        "height": 87
+      },
+      "triangles": 52992,
+      "vertices": 26498,
+      "volumeMm3": 200683.4133839484,
+      "targetWallMm": 4,
+      "floorMm": 6,
+      "wallSampleMm": {
+        "min": 3.9982729928946448,
+        "max": 4.044301798256062,
+        "count": 34752
+      },
+      "slicers": {
+        "bambu": {
+          "xyzMm": [
+            164,
+            164,
+            87
+          ],
+          "layers": 435,
+          "gcodeBytes": 5643544,
+          "warnings": []
+        },
+        "orca": {
+          "xyzMm": [
+            164,
+            164,
+            87
+          ],
+          "layers": 435,
+          "gcodeBytes": 5943087,
+          "warnings": []
+        },
+        "prusa": {
+          "xyzMm": [
+            164,
+            164,
+            87
+          ],
+          "layers": 435,
+          "gcodeBytes": 20384358,
+          "warnings": [
+            "print warning: Detected print stability issues:",
+            "Collapsing overhang",
+            "Consider enabling supports."
+          ]
+        }
+      }
+    },
+    {
+      "id": "polygon",
+      "sha256": "da0d4bd79194959c31fae385bcb76b38fa5cd58ebafd866b14b8edf66e280683",
+      "resolution": "standard",
+      "scale": 1,
+      "boundsMm": {
+        "width": 76,
+        "depth": 67.3452377319336,
+        "height": 95
+      },
+      "triangles": 57424,
+      "vertices": 28714,
+      "volumeMm3": 77630.89247984526,
+      "targetWallMm": 3,
+      "floorMm": 5,
+      "wallSampleMm": {
+        "min": 2.9999977053683113,
+        "max": 3.0487255584595077,
+        "count": 39770
+      },
+      "slicers": {
+        "bambu": {
+          "xyzMm": [
+            76,
+            67.345238,
+            95
+          ],
+          "layers": 475,
+          "gcodeBytes": 4896992,
+          "warnings": []
+        },
+        "orca": {
+          "xyzMm": [
+            76,
+            67.345238,
+            95
+          ],
+          "layers": 475,
+          "gcodeBytes": 4943260,
+          "warnings": []
+        },
+        "prusa": {
+          "xyzMm": [
+            76,
+            67.345238,
+            95
+          ],
+          "layers": 475,
+          "gcodeBytes": 5900700,
+          "warnings": []
+        }
+      }
+    },
+    {
+      "id": "round",
+      "sha256": "1b7dbe0e281a75cf226fb2d0449d9c79b183b21463de66a06c425d0a6db86c04",
+      "resolution": "standard",
+      "scale": 1,
+      "boundsMm": {
+        "width": 226.60000610351562,
+        "depth": 207.99977111816406,
+        "height": 16
+      },
+      "triangles": 51604,
+      "vertices": 25804,
+      "volumeMm3": 120690.48128986527,
+      "targetWallMm": 3,
+      "floorMm": 4,
+      "wallSampleMm": {
+        "min": 2.9759863817742245,
+        "max": 3.0443545225687556,
+        "count": 32204
+      },
+      "slicers": {
+        "bambu": {
+          "xyzMm": [
+            226.600006,
+            207.999771,
+            16
+          ],
+          "layers": 80,
+          "gcodeBytes": 7954891,
+          "warnings": []
+        },
+        "orca": {
+          "xyzMm": [
+            226.600006,
+            207.999771,
+            16
+          ],
+          "layers": 80,
+          "gcodeBytes": 7104390,
+          "warnings": []
+        },
+        "prusa": {
+          "xyzMm": [
+            226.600006,
+            207.999771,
+            16
+          ],
+          "layers": 80,
+          "gcodeBytes": 6185586,
+          "warnings": [
+            "print warning: Detected print stability issues:",
+            "Collapsing overhang, Loose extrusions",
+            "Consider enabling supports."
+          ]
+        }
+      }
+    },
+    {
+      "id": "sharp",
+      "sha256": "78efa2243ab0942decfccf2f5d1fc0567ad0fba92f0ff02efefee145e83d2737",
+      "resolution": "standard",
+      "scale": 1,
+      "boundsMm": {
+        "width": 234.83999633789062,
+        "depth": 203.4254150390625,
+        "height": 16
+      },
+      "triangles": 57988,
+      "vertices": 28996,
+      "volumeMm3": 116642.89805004104,
+      "targetWallMm": 3,
+      "floorMm": 4,
+      "wallSampleMm": {
+        "min": 2.9640727759047336,
+        "max": 3.040403871484245,
+        "count": 36188
+      },
+      "slicers": {
+        "bambu": {
+          "xyzMm": [
+            234.839996,
+            203.425415,
+            16
+          ],
+          "layers": 80,
+          "gcodeBytes": 7160622,
+          "warnings": []
+        },
+        "orca": {
+          "xyzMm": [
+            234.839996,
+            203.425415,
+            16
+          ],
+          "layers": 80,
+          "gcodeBytes": 6484672,
+          "warnings": []
+        },
+        "prusa": {
+          "xyzMm": [
+            234.839996,
+            203.425415,
+            16
+          ],
+          "layers": 80,
+          "gcodeBytes": 6546088,
+          "warnings": [
+            "print warning: Detected print stability issues:",
+            "Collapsing overhang, Loose extrusions",
+            "Consider enabling supports."
+          ]
+        }
+      }
+    },
+    {
+      "id": "vase",
+      "sha256": "9c345cea2ed8f216efb3a7639470fe483f18d4f02397c6fa0d2122842eb31583",
+      "resolution": "standard",
+      "scale": 1,
+      "boundsMm": {
+        "width": 124.49158477783203,
+        "depth": 124.49158477783203,
+        "height": 180
+      },
+      "triangles": 63200,
+      "vertices": 31602,
+      "volumeMm3": 211008.98562469182,
+      "targetWallMm": 3.5,
+      "floorMm": 6,
+      "wallSampleMm": {
+        "min": 3.4521985167394007,
+        "max": 3.5491810425585926,
+        "count": 45800
+      },
+      "slicers": {
+        "bambu": {
+          "xyzMm": [
+            124.491585,
+            124.491585,
+            180
+          ],
+          "layers": 900,
+          "gcodeBytes": 15243512,
+          "warnings": []
+        },
+        "orca": {
+          "xyzMm": [
+            124.491585,
+            124.491585,
+            180
+          ],
+          "layers": 900,
+          "gcodeBytes": 14399141,
+          "warnings": []
+        },
+        "prusa": {
+          "xyzMm": [
+            124.491585,
+            124.491585,
+            180
+          ],
+          "layers": 900,
+          "gcodeBytes": 29245124,
+          "warnings": []
+        }
+      }
+    },
+    {
+      "id": "asymmetric",
+      "sha256": "965f966c3c5b7a79f3260b7cb37995ae22962e6682f21ac9828aa2bf62c649d1",
+      "resolution": "standard",
+      "scale": 1,
+      "boundsMm": {
+        "width": 95.7599983215332,
+        "depth": 84,
+        "height": 82
+      },
+      "triangles": 56064,
+      "vertices": 28034,
+      "volumeMm3": 73899.01286971664,
+      "targetWallMm": 3,
+      "floorMm": 5,
+      "wallSampleMm": {
+        "min": 2.9667469102998605,
+        "max": 3.0943652448231234,
+        "count": 37632
+      },
+      "slicers": {
+        "bambu": {
+          "xyzMm": [
+            95.759995,
+            84,
+            82
+          ],
+          "layers": 410,
+          "gcodeBytes": 6065920,
+          "warnings": []
+        },
+        "orca": {
+          "xyzMm": [
+            95.759995,
+            84,
+            82
+          ],
+          "layers": 410,
+          "gcodeBytes": 6089286,
+          "warnings": []
+        },
+        "prusa": {
+          "xyzMm": [
+            95.759995,
+            84,
+            82
+          ],
+          "layers": 410,
+          "gcodeBytes": 15704255,
+          "warnings": []
+        }
+      }
+    },
+    {
+      "id": "master-15",
+      "sha256": "5030affa941428912810b415623ddce794f025c3e408df8340226b2c18de737c",
+      "resolution": "standard",
+      "scale": 1.1764705882352942,
+      "boundsMm": {
+        "width": 232.07716369628906,
+        "depth": 204.09030151367188,
+        "height": 18.823530197143555
+      },
+      "triangles": 51992,
+      "vertices": 25998,
+      "volumeMm3": 143479.2475139206,
+      "targetWallMm": 3.7647058823529416,
+      "floorMm": 4.705882352941177,
+      "wallSampleMm": {
+        "min": 3.7306013503202364,
+        "max": 3.8365467216737223,
+        "count": 32786
+      },
+      "slicers": {
+        "bambu": {
+          "xyzMm": [
+            232.077164,
+            204.090302,
+            18.82353
+          ],
+          "layers": 94,
+          "gcodeBytes": 8290008,
+          "warnings": []
+        },
+        "orca": {
+          "xyzMm": [
+            232.077164,
+            204.090302,
+            18.82353
+          ],
+          "layers": 94,
+          "gcodeBytes": 7153546,
+          "warnings": []
+        },
+        "prusa": {
+          "xyzMm": [
+            232.077164,
+            204.090302,
+            18.82353
+          ],
+          "layers": 94,
+          "gcodeBytes": 7206867,
+          "warnings": [
+            "print warning: Detected print stability issues:",
+            "Collapsing overhang, Loose extrusions",
+            "Consider enabling supports."
+          ]
+        }
+      }
+    },
+    {
+      "id": "foot",
+      "sha256": "309607abbc482f924b89b0c67ae622252f96ddba92cc6144b5b06d225f40d32d",
+      "resolution": "standard",
+      "scale": 1,
+      "boundsMm": {
+        "width": 90,
+        "depth": 90,
+        "height": 65
+      },
+      "triangles": 54528,
+      "vertices": 27266,
+      "volumeMm3": 57936.2982222811,
+      "targetWallMm": 3,
+      "floorMm": 5,
+      "wallSampleMm": {
+        "min": 2.9998532739200967,
+        "max": 3.034833133426938,
+        "count": 35328
+      },
+      "slicers": {
+        "bambu": {
+          "xyzMm": [
+            90,
+            90,
+            65
+          ],
+          "layers": 325,
+          "gcodeBytes": 2491537,
+          "warnings": []
+        },
+        "orca": {
+          "xyzMm": [
+            90,
+            90,
+            65
+          ],
+          "layers": 325,
+          "gcodeBytes": 2732311,
+          "warnings": []
+        },
+        "prusa": {
+          "xyzMm": [
+            90,
+            90,
+            65
+          ],
+          "layers": 325,
+          "gcodeBytes": 12760138,
+          "warnings": [
+            "print warning: Detected print stability issues:",
+            "Floating bridge anchors, Long bridging extrusions",
+            "Consider enabling supports."
+          ]
+        }
+      }
+    },
+    {
+      "id": "chrome",
+      "sha256": "14625e7e70675eaad393d5eb3447a55dffeb19124adbd0891db3533e64104cc1",
+      "resolution": "fine",
+      "scale": 1.1764705882352942,
+      "boundsMm": {
+        "width": 223.5294189453125,
+        "depth": 196.5745391845703,
+        "height": 21.176469802856445
+      },
+      "triangles": 146048,
+      "vertices": 73026,
+      "volumeMm3": 136869.02627990817,
+      "targetWallMm": 3.7647058823529416,
+      "floorMm": 4.705882352941177,
+      "wallSampleMm": {
+        "min": 3.7483721709602906,
+        "max": 3.8205026103917845,
+        "count": 94214
+      },
+      "slicers": {
+        "bambu": {
+          "xyzMm": [
+            223.529419,
+            196.574539,
+            21.17647
+          ],
+          "layers": 106,
+          "gcodeBytes": 7130651,
+          "warnings": []
+        },
+        "orca": {
+          "xyzMm": [
+            223.529419,
+            196.574539,
+            21.17647
+          ],
+          "layers": 106,
+          "gcodeBytes": 6952891,
+          "warnings": []
+        },
+        "prusa": {
+          "xyzMm": [
+            223.529419,
+            196.574539,
+            21.17647
+          ],
+          "layers": 106,
+          "gcodeBytes": 9878148,
+          "warnings": [
+            "print warning: Detected print stability issues:",
+            "Collapsing overhang, Loose extrusions",
+            "Consider enabling supports."
+          ]
+        }
+      }
+    },
+    {
+      "id": "actual",
+      "sha256": "d68c88218c2ab792b2df5c84f09c136a72d299956819d97488653279c3586f7d",
+      "resolution": "fine",
+      "scale": 1,
+      "boundsMm": {
+        "width": 190,
+        "depth": 167.08836364746094,
+        "height": 18
+      },
+      "triangles": 146048,
+      "vertices": 73026,
+      "volumeMm3": 84054.69069937043,
+      "targetWallMm": 3.2,
+      "floorMm": 4,
+      "wallSampleMm": {
+        "min": 3.1861189451140555,
+        "max": 3.247425770276759,
+        "count": 94214
+      },
+      "slicers": {
+        "bambu": {
+          "xyzMm": [
+            190,
+            167.088364,
+            18
+          ],
+          "layers": 90,
+          "gcodeBytes": 5719866,
+          "warnings": []
+        },
+        "orca": {
+          "xyzMm": [
+            190,
+            167.088364,
+            18
+          ],
+          "layers": 90,
+          "gcodeBytes": 5384900,
+          "warnings": []
+        },
+        "prusa": {
+          "xyzMm": [
+            190,
+            167.088364,
+            18
+          ],
+          "layers": 90,
+          "gcodeBytes": 7832887,
+          "warnings": [
+            "print warning: Detected print stability issues:",
+            "Collapsing overhang, Loose extrusions",
+            "Consider enabling supports."
+          ]
+        }
+      }
+    },
+    {
+      "id": "webkit",
+      "sha256": "9492aa0fe98c6a670f90dce2b16fc4812b491f30060af9ff582fb21aaa090646",
+      "resolution": "fine",
+      "scale": 1.1764705882352942,
+      "boundsMm": {
+        "width": 223.5294189453125,
+        "depth": 196.5745391845703,
+        "height": 21.176469802856445
+      },
+      "triangles": 148004,
+      "vertices": 74004,
+      "volumeMm3": 138401.19177629534,
+      "targetWallMm": 3.7647058823529416,
+      "floorMm": 4.705882352941177,
+      "wallSampleMm": {
+        "min": 3.7483721709602906,
+        "max": 3.8205026103917845,
+        "count": 96170
+      },
+      "slicers": {
+        "bambu": {
+          "xyzMm": [
+            223.529419,
+            196.574539,
+            21.17647
+          ],
+          "layers": 106,
+          "gcodeBytes": 8743222,
+          "warnings": []
+        },
+        "orca": {
+          "xyzMm": [
+            223.529419,
+            196.574539,
+            21.17647
+          ],
+          "layers": 106,
+          "gcodeBytes": 8160196,
+          "warnings": []
+        },
+        "prusa": {
+          "xyzMm": [
+            223.529419,
+            196.574539,
+            21.17647
+          ],
+          "layers": 106,
+          "gcodeBytes": 9754087,
+          "warnings": [
+            "print warning: Detected print stability issues:",
+            "Collapsing overhang, Loose extrusions",
+            "Consider enabling supports."
+          ]
+        }
+      }
+    }
+  ],
+  "prusaSupportFollowUp": [
+    {
+      "id": "plate",
+      "layers": 80,
+      "supportSections": 258,
+      "gcodeBytes": 10778315,
+      "warnings": []
+    },
+    {
+      "id": "deep-bowl",
+      "layers": 435,
+      "supportSections": 172,
+      "gcodeBytes": 22585363,
+      "warnings": []
+    },
+    {
+      "id": "round",
+      "layers": 80,
+      "supportSections": 281,
+      "gcodeBytes": 11862627,
+      "warnings": []
+    },
+    {
+      "id": "sharp",
+      "layers": 80,
+      "supportSections": 328,
+      "gcodeBytes": 12316061,
+      "warnings": []
+    },
+    {
+      "id": "master-15",
+      "layers": 94,
+      "supportSections": 407,
+      "gcodeBytes": 12791681,
+      "warnings": []
+    },
+    {
+      "id": "foot",
+      "layers": 349,
+      "supportSections": 95,
+      "gcodeBytes": 13432838,
+      "warnings": []
+    },
+    {
+      "id": "chrome",
+      "layers": 106,
+      "supportSections": 425,
+      "gcodeBytes": 15499416,
+      "warnings": []
+    },
+    {
+      "id": "actual",
+      "layers": 90,
+      "supportSections": 381,
+      "gcodeBytes": 11897332,
+      "warnings": []
+    },
+    {
+      "id": "webkit",
+      "layers": 122,
+      "supportSections": 362,
+      "gcodeBytes": 14272679,
+      "warnings": []
+    }
+  ]
+}

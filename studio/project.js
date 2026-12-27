@@ -18,6 +18,7 @@ export function checkProject(m) {
   if (
     !m ||
     m.version !== 2 ||
+    typeof m.preset !== 'string' ||
     typeof m.name !== 'string' ||
     !m.name.trim() ||
     m.name.length > 64 ||
@@ -82,6 +83,18 @@ export function checkProject(m) {
   });
   if (360 + s.points[0].angle - s.points.at(-1).angle < 0.99999)
     invalid('첫 점과 끝 점 사이에 간격을 남겨 주세요.');
+  if (s.symmetry) {
+    const group = s.points.length / s.count;
+    const repeated = s.points.every((point, i) => {
+      const template = s.points[i % group];
+      const start = (Math.floor(i / group) * 360) / s.count;
+      return (
+        Math.abs(point.radius - template.radius) < 1e-8 &&
+        Math.abs(point.angle - start - template.angle) < 1e-7
+      );
+    });
+    if (!repeated) invalid('방사형 점이 대칭 설정과 일치하지 않습니다. 대칭 편집 설정을 확인해 주세요.');
+  }
   // Keep project data declarative. Do not carry arbitrary keys from imported files.
   const pick = (template, source) => Object.fromEntries(Object.keys(template).map((k) => [k, source[k]]));
   const result = pick(seed, m);

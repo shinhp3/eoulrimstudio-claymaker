@@ -1,4 +1,5 @@
 import { last, clamp, movePoint, moveRadial, resizeRadials, mirrorRadials, chooseKind } from './project.js';
+import { radialPosition } from './geo-curves.js';
 
 export function edit(m, key, v, ui = {}, d) {
   const s = m.section,
@@ -76,6 +77,12 @@ export function edit(m, key, v, ui = {}, d) {
     case 'radial':
       moveRadial(s, ui.top, v / 100);
       break;
+    case 'radialMM': {
+      const { offset, gain } = radialPosition(m, ui.top, ui.slice);
+      if (gain < 0.01) throw Error('무늬가 적용된 높이에서 점을 움직여 주세요.');
+      moveRadial(s, ui.top, (v - offset) / gain);
+      break;
+    }
     case 'angle':
       s.points[ui.top].angle = v;
       break;

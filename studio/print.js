@@ -67,6 +67,9 @@ function prepare(mesh, scale, clean) {
   const index = new Uint32Array(indices.length);
   const normals = new Float64Array(indices.length);
   const faces = hashTable(indices.length / 3);
+  // A geometric cue for inspecting the Z-up print. This is independent of
+  // the manifold check and of any slicer's printer/material support rules.
+  const overhang = { faces: 0, projectedArea: 0, from: Infinity, to: 0 };
   let length = 0,
     volume6 = 0,
     area2 = 0;
@@ -124,6 +127,12 @@ function prepare(mesh, scale, clean) {
     normals[length] = nx / size;
     normals[length + 1] = ny / size;
     normals[length + 2] = nz / size;
+    if (nz < -size * Math.SQRT1_2 && Math.max(p[u + 2], p[v + 2], p[w + 2]) > 0.001) {
+      overhang.faces++;
+      overhang.projectedArea -= nz / 2;
+      overhang.from = Math.min(overhang.from, p[u + 2], p[v + 2], p[w + 2]);
+      overhang.to = Math.max(overhang.to, p[u + 2], p[v + 2], p[w + 2]);
+    }
     volume6 += nx * p[u] + ny * p[u + 1] + nz * p[u + 2];
     area2 += size;
     length += 3;
@@ -136,6 +145,7 @@ function prepare(mesh, scale, clean) {
     weldedVertices,
     removedFaces: (indices.length - length) / 3,
     volume: volume6 / 6,
+    overhang: overhang.faces ? overhang : null,
     area: area2 / 2,
   };
 }
@@ -274,7 +284,7 @@ export function exportSTL(mesh, scale = 1) {
     if (result.weldedVertices === 0 && result.removedFaces === 0) {
       Object.assign(result, measureWall({ ...mesh, positions: data.p, indices: data.ix }));
     }
-    return { ...result, buffer: encode(data) };
+    return { ...result, overhang: data.overhang, buffer: encode(data) };
   } catch (error) {
     return failure(error);
   }

@@ -51,14 +51,18 @@ function channel() {
     throw e;
   }));
 }
-export async function inquiry(model, d, screenshot) {
+export async function inquiry(model, d, screenshot, signal) {
   if (!navigator.onLine) throw Error('인터넷에 연결한 후 다시 시도하세요.');
   await channel();
-  const blob = await (await fetch(screenshot)).blob();
+  if (signal.aborted) return;
+  const blob = await (await fetch(screenshot, { signal })).blob();
   const file = new File([blob], 'clay-design.png', { type: blob.type });
-  const url = await window.OrderImageUpload.uploadFile(file, 'studio_quote_' + Date.now()).catch(() => {
-    throw Error('도안 이미지를 업로드하지 못했습니다. 다시 시도해 주세요.');
-  });
+  const url = await window.OrderImageUpload.uploadFile(file, 'studio_quote_' + Date.now(), signal).catch(
+    () => {
+      throw Error('도안 이미지를 업로드하지 못했습니다. 다시 시도해 주세요.');
+    }
+  );
+  if (signal.aborted) return;
   if (!url) throw Error('도안 업로드 주소를 확인하지 못했습니다.');
   const message = [
     '안녕하세요, ' + model.name + ' 제작 견적 문의드립니다.',

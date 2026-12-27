@@ -1,0 +1,128 @@
+import { createRequire } from 'node:module';
+import assert from 'node:assert/strict';
+const require = createRequire(import.meta.url);
+const { chromium, webkit } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
+const wk = process.argv.includes('--webkit');
+const b = wk
+  ? await webkit.launch()
+  : await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] });
+const url = 'http://127.0.0.1:4173/studio.html';
+const errors = [];
+try {
+  const p = await b.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
+  p.setDefaultTimeout(7000);
+  p.on('pageerror', (err) => errors.push(err.message));
+  await p.route('**/*', (route) => {
+    const target = new URL(route.request().url());
+    if (target.origin === new URL(url).origin || ['data:', 'blob:'].includes(target.protocol))
+      return route.continue();
+    errors.push(target.host);
+    return route.abort();
+  });
+  const act = (a) => p.locator('[data-act="' + a + '"]:visible').first();
+  const click = (a) => act(a).click();
+  const num = (k) => p.locator('#num-' + k);
+  const tick = () =>
+    p.evaluate(() => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f))));
+  const enter = async (k, v) => {
+    await num(k).fill(String(v));
+    await num(k).blur();
+    await tick();
+  };
+  const value = async (k) => Number(await num(k).inputValue());
+  await p.goto(url);
+  await num('height').fill('175');
+  await num('wall').click();
+  assert.equal(await p.evaluate(() => document.activeElement.id), 'num-wall');
+  await num('wall').fill('6');
+  await click('view:front');
+  await num('r').fill('49');
+  await click('type:sharp');
+  assert.equal(await act('type:sharp').getAttribute('aria-pressed'), 'true');
+  await p.locator('summary').filter({ hasText: '이동 제한' }).click();
+  await click('lock:z');
+  assert.equal(await num('z').isDisabled(), true);
+  await click('lock:none');
+  await click('add');
+  assert.match(await p.locator('.step b').innerText(), /11$/);
+  await click('remove');
+  assert.match(await p.locator('.step b').innerText(), /10$/);
+  await click('view:perspective');
+  assert.equal(await value('height'), 175);
+  assert.equal(await value('wall'), 6);
+  await enter('wall', 999);
+  assert.equal(await value('wall'), 6);
+  await click('view:top');
+  await click('kind:flower');
+  await enter('count', 8);
+  await p.locator('summary').filter({ hasText: '높이별' }).click();
+  await click('mode:rise');
+  await enter('from', 20);
+  await enter('twist', 55);
+  await enter('slice', 72);
+  await click('cut');
+  assert.equal(await act('cut').getAttribute('aria-pressed'), 'false');
+  await click('cut');
+  await click('view:perspective');
+  await click('compare');
+  await click('capture');
+  assert.equal(
+    await p.locator('#photo').evaluate(async (img) => {
+      await img.decode();
+      return img.naturalWidth;
+    }),
+    1024
+  );
+  await click('close');
+  for (const [width, height] of [
+    [320, 568],
+    [375, 667],
+    [412, 915],
+    [768, 1024],
+    [844, 390],
+    [915, 412],
+    [1024, 768],
+    [1280, 720],
+    [1920, 1080],
+  ]) {
+    await p.setViewportSize({ width, height });
+    await p.reload();
+    await tick();
+    const issues = await p.evaluate(() => {
+      const list = ['topbar', 'mobileTools', 'inspector', 'views', 'left', 'right'].map((id) =>
+        document.getElementById(id)
+      );
+      return [document.body, document.documentElement, ...list]
+        .filter((el) => el.clientWidth && el.scrollWidth - el.clientWidth > 1)
+        .map((el) => el.id || el.tagName);
+    });
+    assert.deepEqual(issues, [], width + '×' + height + ' overflow');
+    if (width === 375) {
+      await click('view:front');
+      const grip = p.locator('.grip');
+      const swipe = async (dy) => {
+        const { x, y, width } = await grip.boundingBox();
+        await p.mouse.move(x + width / 2, y + 10);
+        await p.mouse.down();
+        await p.mouse.move(x + width / 2, y + 10 + dy, { steps: 3 });
+        await p.mouse.up();
+        await tick();
+      };
+      await swipe(-60);
+      assert.ok(await p.locator('#right').evaluate((el) => el.classList.contains('tall')));
+      await swipe(60);
+      await swipe(60);
+      assert.equal(await p.locator('#right').isVisible(), false);
+      await click('tool:profile');
+      assert.ok(await num('r').isVisible());
+    }
+  }
+  assert.deepEqual(errors, []);
+  console.log(
+    'PASS',
+    wk ? 'WebKit' : 'Chrome',
+    'focus transfer, lock, add/delete, invalid input, bands, capture, sheet gestures and 9 sizes'
+  );
+} finally {
+  await b.close();
+}

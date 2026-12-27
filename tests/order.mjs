@@ -58,10 +58,12 @@ try {
           if (command==='boot') {
             if (options.pluginKey!=='test-channel') throw Error('Expected mock channel key');
             calls.boots++;
-            if (arg) setTimeout(() => {
+            const complete=() => {
               calls.callbacks++;
               arg(${reject ? "new Error('Simulated SDK failure')" : 'null'});
-            }, 0);
+            };
+            if (arg && calls.hold) calls.release=complete;
+            else if (arg) setTimeout(complete,0);
           } else if (command==='openChat') calls.messages.push(arg);
           else throw Error('Unexpected channel operation');
         };
@@ -246,6 +248,20 @@ try {
   for (const text of ['97.5 × 97.5 × 65 mm', '벽 두께 3.3 mm', '바닥 두께 5 mm', '굽 높이 9 mm']) {
     assert.ok(standalone.messages[0].includes(text), text);
   }
+  // Cancel while the SDK is still connecting, then deliver the late callback.
+  await page.reload();
+  await page.locator('#viewport canvas[aria-label]').waitFor();
+  await page.evaluate(() => {
+    window.mockChannel.hold = true;
+  });
+  await act(page, 'quote');
+  await confirm();
+  await page.waitForFunction(() => Boolean(window.mockChannel.release));
+  await page.locator('#dialog .actions [data-act="close"]').click();
+  await page.evaluate(() => window.mockChannel.release());
+  await page.waitForTimeout(400);
+  assert.equal(uploads.length, 3, 'cancelled inquiry must not upload');
+  assert.deepEqual(await page.evaluate(() => window.mockChannel.messages), []);
   assert.deepEqual(errors, []);
   console.log(
     'PASS standalone SDK and upload failure retries, image and mm, ' + (wk ? 'WebKit' : 'Chrome')
