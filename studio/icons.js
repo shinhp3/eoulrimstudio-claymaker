@@ -7,7 +7,7 @@ const paths = {
   grid: 'M3 3h18v18H3zM9 3v18m6 0V3M3 9h18M3 15h18',
   cut: 'M3 4h3v11h12V4h3v15H3zM12 2v5m0 4v3m0 4v4',
   cup: 'M5 4h14l-2 17H7L5 4Zm0 3h14',
-  fit: 'M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5',
+  fit: 'M12 1.5V5m0 14v3.5M1.5 12H5m14 0h3.5M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0Z',
   plus: 'M5 12h14M12 5v14',
   minus: 'M5 12h14',
   down: 'm6 9 6 6 6-6',
@@ -33,7 +33,9 @@ const paths = {
   file: 'M5 2h9l5 5v15H5ZM14 2v6h5M9 13h6m-6 4h4',
 };
 export function icon(id) {
-  return `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${id === 'more' ? 3.3 : 1.7}" stroke-linejoin="round" stroke-linecap="round"><path d="${paths[id]}"/></svg>`;
+  const centerDot =
+    id === 'fit' ? '<circle cx="12" cy="12" r="2.65" fill="currentColor" stroke="none"/>' : '';
+  return `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${id === 'more' ? 3.3 : 1.7}" stroke-linejoin="round" stroke-linecap="round"><path d="${paths[id]}"/>${centerDot}</svg>`;
 }
 export function hydrateIcons() {
   document.querySelectorAll('i[data-i]').forEach((i) => (i.outerHTML = icon(i.dataset.i)));
