@@ -7,9 +7,13 @@ import { fileURLToPath } from 'node:url';
 const output = process.argv[2];
 if (!output) throw Error('Provide an output HTML path.');
 const root = fileURLToPath(new URL('../', import.meta.url));
-const read = (file) => readFileSync(resolve(root, file), 'utf8');
-const asset = (file, type) =>
-  'data:' + type + ';base64,' + readFileSync(resolve(root, file)).toString('base64');
+// Git can check out text with CRLF on Windows. Normalise it before inlining
+// text or encoding an SVG so the same commit builds identical HTML everywhere.
+const read = (file) => readFileSync(resolve(root, file), 'utf8').replace(/\r\n?/g, '\n');
+const asset = (file, type) => {
+  const bytes = type === 'image/svg+xml' ? Buffer.from(read(file)) : readFileSync(resolve(root, file));
+  return 'data:' + type + ';base64,' + bytes.toString('base64');
+};
 const bundle = (file) =>
   execFileSync(
     process.env.ESBUILD_BINARY_PATH || 'esbuild',

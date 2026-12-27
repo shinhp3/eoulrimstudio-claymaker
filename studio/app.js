@@ -461,14 +461,24 @@ function bind() {
   $('projectFile').addEventListener('change', async (e) => {
     const file = e.target.files[0];
     e.target.value = '';
-    if (!file) return;
-    dlg.close();
+    const opener = dlg.querySelector('[data-act="load"]');
+    if (!file || !dlg.open || !opener || opener.disabled) return;
+    // Do not expose the old model for editing while a new file is being read.
+    // Closing or leaving this menu cancels the pending import.
+    const active = () => dlg.open && opener.isConnected;
+    opener.disabled = true;
+    opener.setAttribute('aria-busy', 'true');
+    opener.textContent = '프로젝트를 읽고 있습니다…';
     try {
       if (file.size > 256 * 1024) throw Error('프로젝트 파일은 256 KB 이내로 선택하세요.');
-      const result = checkProject(JSON.parse(await file.text()));
+      const content = await file.text();
+      if (!active()) return;
+      const result = checkProject(JSON.parse(content));
       if (commit(() => result, { reset: true })) notice('프로젝트를 불러왔습니다.');
     } catch (err) {
-      notice(err instanceof SyntaxError ? '올바른 JSON 파일을 선택하세요.' : err.message);
+      if (active()) notice(err instanceof SyntaxError ? '올바른 JSON 파일을 선택하세요.' : err.message);
+    } finally {
+      if (active()) dlg.close();
     }
   });
   dlg.addEventListener('change', (e) => {

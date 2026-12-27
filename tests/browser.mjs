@@ -298,6 +298,34 @@ try {
   });
   await page.locator('#notice').filter({ hasText: '프로젝트 파일' }).waitFor();
   assert.deepEqual(await project(), saved, 'a rejected import must keep the previous model');
+  // Make file decoding finish after the user has dismissed the project menu.
+  // A late result must not replace a project or close a newly opened dialog.
+  await page.evaluate(() => {
+    const original = File.prototype.text;
+    File.prototype.text = async function () {
+      File.prototype.text = original;
+      const value = await original.call(this);
+      return new Promise((resolve) => {
+        window.finishRead = () => resolve(value);
+      });
+    };
+  });
+  await menu();
+  const [late] = await Promise.all([page.waitForEvent('filechooser'), tap('load', '#dialog')]);
+  await late.setFiles({
+    name: 'slow.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ ...saved, name: '늦게 읽은 프로젝트' })),
+  });
+  await page.waitForFunction(() => typeof window.finishRead === 'function');
+  assert.ok(await byAct('load', '#dialog').isDisabled());
+  await tap('close', '#dialog');
+  await menu();
+  await page.evaluate(() => window.finishRead());
+  await frames();
+  assert.ok(await page.locator('#dialog').isVisible());
+  await tap('close', '#dialog');
+  assert.deepEqual(await project(), saved, 'cancelled import must not overwrite a project');
   console.log(engine, 'pinch + orbit, autosave, reset and JSON passed');
 
   await tool('export');
