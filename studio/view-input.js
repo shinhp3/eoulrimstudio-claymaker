@@ -1,4 +1,4 @@
-import { radialGain } from './view-editor.js';
+import { radialMetric } from './geo-curves.js';
 
 function pair(pointers) {
   const [a, b] = pointers.values();
@@ -18,8 +18,10 @@ export class Interaction {
         signal: this.events.signal,
         passive: false,
       });
-    for (const name of ['contextmenu', 'gesturestart', 'gesturechange', 'gestureend']) {
-      listen(canvas, name, (e) => e.preventDefault());
+    for (const name of ['contextmenu', 'gesturestart', 'gesturechange', 'gestureend', 'touchmove']) {
+      listen(canvas, name, (e) => {
+        if (e.cancelable) e.preventDefault();
+      });
     }
     listen(canvas, 'pointerdown', (e) => this.down(e));
     listen(canvas, 'pointermove', (e) => this.move(e));
@@ -84,7 +86,7 @@ export class Interaction {
       this.index = this.point.index ?? this.index;
       this.gain =
         vp.rig.view === 'top'
-          ? radialGain(vp.model, this.point, vp.options.slice, vp.rig.scale)
+          ? radialMetric(vp.model, this.point.angle, vp.options.slice).gain * vp.rig.scale
           : this.point.scale;
       vp.callbacks.select(this.index);
     } else if (vp.rig.view === 'perspective' && !e.button && !e.shiftKey) {

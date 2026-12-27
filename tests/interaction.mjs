@@ -63,7 +63,22 @@ try {
   await click('cut');
   assert.equal(await act('cut').getAttribute('aria-pressed'), 'false');
   await click('cut');
+  // The auxiliary camera has no right to change the photo or the main lens.
+  const photo = async () => {
+    await click('capture');
+    const image = await p.locator('#photo').getAttribute('src');
+    await click('close');
+    return image;
+  };
+  const original = await photo();
+  const miniature = p.locator('.mini-turn');
+  await miniature.press('ArrowRight');
+  await miniature.press('ArrowDown');
+  await tick();
+  assert.ok((await photo()) === original, 'A miniature rotation leaked into the photo');
+  await miniature.press('Enter');
   await click('view:perspective');
+  assert.equal(await miniature.isVisible(), false);
   await click('compare');
   await click('capture');
   assert.equal(
@@ -77,6 +92,8 @@ try {
   for (const [width, height] of [
     [320, 568],
     [375, 667],
+    [393, 659],
+    [412, 839],
     [412, 915],
     [768, 1024],
     [844, 390],
@@ -97,6 +114,30 @@ try {
         .map((el) => el.id || el.tagName);
     });
     assert.deepEqual(issues, [], width + '×' + height + ' overflow');
+    for (const view of ['front', 'top']) {
+      await click('view:' + view);
+      await tick();
+      await miniature.waitFor();
+      const overlaps = await p.evaluate(() => {
+        const rect = (sel) => document.querySelector(sel).getBoundingClientRect();
+        const a = rect('.mini-preview'),
+          stage = rect('#stage');
+        const conflicts = ['#views', '#stageTools', '#zoom'].filter((sel) => {
+          const b = rect(sel);
+          return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+        });
+        const nav = rect('#views');
+        if (nav.right > stage.right + 1 || a.left < stage.left || a.bottom > stage.bottom)
+          conflicts.push('outside');
+        return conflicts;
+      });
+      assert.deepEqual(overlaps, [], view + ' ' + width + '×' + height + ' preview bounds');
+      assert.equal(
+        await p.locator('#viewport canvas').count(),
+        2,
+        'Only one WebGL canvas and its 2D overlay'
+      );
+    }
     if (width === 375) {
       await click('view:front');
       const grip = p.locator('.grip');
@@ -121,7 +162,7 @@ try {
   console.log(
     'PASS',
     wk ? 'WebKit' : 'Chrome',
-    'focus transfer, lock, add/delete, invalid input, bands, capture, sheet gestures and 9 sizes'
+    'focus transfer, lock, add/delete, invalid input, bands, independent capture, sheet gestures and 11 preview sizes'
   );
 } finally {
   await b.close();

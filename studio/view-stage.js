@@ -1,6 +1,7 @@
 import * as THREE from './vendor/three.module.js';
 
 const BG = 0xefeee9;
+const MINI_BG = 0xe9e6df;
 
 // These browser hints are optional. Keep all handles, photos, model data and
 // exported geometry at their original resolution on every hardware tier.
@@ -227,13 +228,45 @@ export class Stage {
   }
 
   draw(camera, rig, dpr, grid, compare, inspection = false) {
-    const { radius, base, height } = this.bounds;
-    const { renderer, clay, floor, cup } = this;
+    const { renderer } = this;
     const width = this.bufferSize || Math.round(rig.w * dpr);
     const heightPx = this.bufferSize || Math.round(rig.h * dpr);
     if (renderer.domElement.width !== width || renderer.domElement.height !== heightPx) {
       renderer.setSize(width, heightPx, false);
     }
+    this.drawScene(camera, rig, grid, compare, inspection);
+  }
+
+  drawInset(camera, rig, box, viewWidth, viewHeight) {
+    const { renderer } = this;
+    const { width, height } = renderer.domElement;
+    // WebKit's drawing buffer may be square even for a tall, narrow display.
+    const sx = width / viewWidth,
+      sy = height / viewHeight;
+    const x = Math.round(box.x * sx),
+      y = height - Math.round((box.y + box.height) * sy);
+    const w = Math.round((box.x + box.width) * sx) - x;
+    const h = height - Math.round(box.y * sy) - y;
+    const bg = this.floor.material.uniforms.background.value;
+    try {
+      renderer.setScissor(x, y, w, h);
+      renderer.setScissorTest(true);
+      renderer.setViewport(x, y, w, Math.max(1, h - Math.round(box.header * sy)));
+      renderer.setClearColor(MINI_BG);
+      bg.set(MINI_BG).convertLinearToSRGB();
+      this.drawScene(camera, rig, false, false, false);
+    } finally {
+      renderer.setScissorTest(false);
+      renderer.setScissor(0, 0, width, height);
+      renderer.setViewport(0, 0, width, height);
+      renderer.setClearColor(BG);
+      bg.set(BG).convertLinearToSRGB();
+    }
+  }
+
+  drawScene(camera, rig, grid, compare, inspection) {
+    const { radius, base, height } = this.bounds;
+    const { renderer, clay, floor, cup } = this;
     const yaw = camera.isPerspectiveCamera ? rig.pose.yaw : 0;
     const sin = Math.sin(yaw),
       cos = Math.cos(yaw);

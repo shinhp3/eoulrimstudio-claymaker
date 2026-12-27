@@ -1,4 +1,4 @@
-import { Viewport } from './viewport.js';
+import { Viewport } from './viewport.js?v=2.0.1';
 import { updateControls, updateNavigation } from './controls.js';
 import { buildMesh, footLimit, radiusAt } from './geometry.js';
 import { radialPosition } from './geo-curves.js';
@@ -20,7 +20,7 @@ import { edit, setPattern } from './edit.js';
 import { label, button, gallery, toolList, panel } from './panels.js';
 import { icon, hydrateIcons } from './icons.js';
 import { embedded } from './services.js';
-import { menu, help, resetDialog, photo, exportDialog, download } from './dialogs.js';
+import { menu, help, resetDialog, photo, exportDialog, download } from './dialogs.js?v=2.0.1';
 
 const $ = (id) => document.getElementById(id);
 const action = (id) => document.querySelector('[data-act="' + id + '"]');

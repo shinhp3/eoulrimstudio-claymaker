@@ -70,7 +70,7 @@ async function selectedMarker(canvas, rightmost = false) {
     }
     if (rightmost) {
       for (let x = w - 1; x > w / 2; x--) {
-        for (let y = Math.floor(h / 2 - 12 * dpr); y <= h / 2 + 12 * dpr; y++) {
+        for (let y = Math.floor(h / 2 - 12 * dpr); y <= h * 0.68; y++) {
           if (accent(x, y)) return { x: rect.left + x / dpr - 4, y: rect.top + y / dpr };
         }
       }
@@ -119,6 +119,39 @@ try {
     page.evaluate(
       () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())))
     );
+  // A click can leave a 1–3 level colour variation from compositing. Check
+  // the visible image, not compression, transient hover states or PNG bytes.
+  async function visualChange(a, b) {
+    if (a.equals(b)) return 0;
+    return page.evaluate(
+      async (data) => {
+        const [a, b] = await Promise.all(
+          data.map(async (base64) => {
+            const image = new Image();
+            image.src = 'data:image/png;base64,' + base64;
+            await image.decode();
+            const node = document.createElement('canvas');
+            node.width = image.naturalWidth;
+            node.height = image.naturalHeight;
+            const ctx = node.getContext('2d');
+            ctx.drawImage(image, 0, 0);
+            return ctx.getImageData(0, 0, node.width, node.height).data;
+          })
+        );
+        if (a.length !== b.length) throw Error('The viewport moved during the gesture');
+        let changed = 0;
+        for (let i = 0; i < a.length; i += 4) {
+          if (
+            Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) >
+            8
+          )
+            changed++;
+        }
+        return (changed * 4) / a.length;
+      },
+      [a.toString('base64'), b.toString('base64')]
+    );
+  }
   const setNumber = async (key, value) => {
     const input = page.locator('#num-' + key);
     await input.fill(String(value));
@@ -141,7 +174,7 @@ try {
     return JSON.parse(file.data.toString('utf8'));
   };
   const cdp = wk ? null : await context.newCDPSession(page);
-  async function gesture(start, end) {
+  async function gesture(start, end, surface = canvas, whileHeld) {
     const dispatch = async (type, points) => {
       if (cdp)
         return cdp.send('Input.dispatchTouchEvent', {
@@ -150,7 +183,7 @@ try {
         });
       // Playwright WebKit exposes real taps but no multi-touch move API.
       // Replay standard touch PointerEvents against the actual canvas.
-      await canvas.evaluate(
+      await surface.evaluate(
         (el, { type, points }) => {
           const event = 'pointer' + { Start: 'down', Move: 'move', End: 'up' }[type];
           points.forEach(({ x, y }, i) =>
@@ -180,12 +213,20 @@ try {
           y: p.y + ((end[j].y - p.y) * i) / 6,
         }))
       );
+    if (whileHeld) {
+      await frames();
+      await whileHeld();
+    }
     await dispatch('End', end);
     await frames();
   }
 
   await page.goto(url.href);
   await canvas.waitFor();
+  const mini = page.locator('.mini-turn');
+  const fold = page.locator('.mini-toggle');
+  const miniImage = async () => page.screenshot({ clip: await mini.boundingBox(), scale: 'css' });
+  assert.equal(await mini.isVisible(), false);
   await tap('category:0', '#inspector');
   await tap('preset:plate', '#inspector');
   await tool('profile');
@@ -203,6 +244,31 @@ try {
     Promise.all(['r', 'z'].map(async (k) => Number(await page.locator('#num-' + k).inputValue())));
   assert.deepEqual(await point(), [80, 5]);
   await frames();
+  assert.ok(await mini.isVisible());
+  const initialPlate = await miniImage();
+  const frontTip = await selectedMarker(canvas);
+  await gesture([frontTip], [{ x: frontTip.x - 14, y: frontTip.y - 12 }], canvas, async () => {
+    assert.ok(
+      (await visualChange(initialPlate, await miniImage())) > 0.003,
+      '3D front preview was stale during drag'
+    );
+  });
+  assert.ok(
+    (await visualChange(initialPlate, await miniImage())) > 0.003,
+    'front shape did not persist after dragging'
+  );
+  await tap('undo');
+  await frames();
+  assert.deepEqual(await point(), [80, 5]);
+  assert.ok(
+    (await visualChange(initialPlate, await miniImage())) < 0.001,
+    'undo must restore the 3D preview'
+  );
+  // Folding the preview restores the original full-width inset used for
+  // the slicer fixtures. Check that the same drag still produces that model.
+  await fold.tap();
+  await frames();
+  assert.equal(await mini.isVisible(), false);
   const a = await selectedMarker(canvas);
   await gesture([a], [{ x: a.x - 12, y: a.y - 8 }]);
   const [r, z] = await point();
@@ -217,14 +283,37 @@ try {
   console.log(engine, 'front edit + undo/redo', r, z);
 
   await tap('view:top');
+  await frames();
+  assert.equal(await fold.getAttribute('aria-expanded'), 'false');
+  await fold.tap();
+  await frames();
+  assert.ok(await mini.isVisible());
   await tap('kind:flower', '#inspector');
   await setNumber('count', 5);
   await setNumber('count', 6);
   await setNumber('bulge', 14);
   await setNumber('sharp', 62);
   const six = await project();
+  const first = await miniImage();
+  const frame = await mini.boundingBox();
+  const center = { x: frame.x + frame.width / 2, y: frame.y + frame.height / 2 };
+  await gesture([center], [{ x: center.x + 24, y: center.y + 20 }], mini);
+  assert.ok((await visualChange(first, await miniImage())) > 0.04, 'dragging the preview must rotate it');
+  assert.deepEqual(await project(), six, 'rotating the preview must leave the design unchanged');
+  await mini.tap();
+  await frames();
+  assert.ok(
+    (await visualChange(first, await miniImage())) < 0.001,
+    'tap must return the miniature to its original angle'
+  );
   const tip = await selectedMarker(canvas, true);
-  const pull = () => gesture([tip], [{ x: tip.x - 14, y: tip.y }]);
+  const pull = () =>
+    gesture([tip], [{ x: tip.x - 14, y: tip.y }], canvas, async () => {
+      assert.ok(
+        (await visualChange(first, await miniImage())) > 0.003,
+        '3D top preview was stale during drag'
+      );
+    });
   await pull();
   const linked = (await project()).section.points;
   assert.ok(linked[0].radius < 0.99, 'petal drag did not reach the tip');
@@ -245,15 +334,23 @@ try {
   console.log(engine, 'symmetric and independent petal drags passed');
   await tap('view:perspective');
   await frames();
+  assert.equal(await page.locator('.mini-preview').isVisible(), false);
+  console.log(engine, 'live front and top previews, orbit, folding and undo passed');
   const box = await canvas.boundingBox();
   const xy = (x, y) => ({ x: box.x + box.width * x, y: box.y + box.height * y });
-  const before = await page.locator('#stage').screenshot();
+  const stageImage = () => page.locator('#stage').screenshot({ scale: 'css' });
+  const before = await stageImage();
   await gesture([xy(0.45, 0.45)], [xy(0.62, 0.57)]);
-  const rotated = await page.locator('#stage').screenshot();
-  assert.ok(!before.equals(rotated), 'rotation did not redraw');
+  const rotated = await stageImage();
+  assert.ok((await visualChange(before, rotated)) > 0.01, 'rotation did not redraw');
   await gesture([xy(0.3, 0.45), xy(0.7, 0.45)], [xy(0.22, 0.51), xy(0.82, 0.51)]);
-  assert.ok(!rotated.equals(await page.locator('#stage').screenshot()), 'pinch did not redraw');
+  assert.ok((await visualChange(rotated, await stageImage())) > 0.01, 'pinch did not redraw');
   await tap('fit');
+  await frames();
+  assert.ok(
+    (await visualChange(before, await stageImage())) < 0.001,
+    'the first tap after a pinch should fit the model'
+  );
   if (!(await page.locator('#num-width').isVisible())) await tool('dimensions');
   await setNumber('width', 190);
   await setNumber('height', 18);

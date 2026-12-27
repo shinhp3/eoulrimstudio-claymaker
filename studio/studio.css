@@ -365,6 +365,80 @@ aside {
   inset: 0;
   touch-action: none;
 }
+.mini-preview {
+  position: absolute;
+  z-index: 2;
+  border-radius: 13px;
+  box-shadow:
+    0 3px 12px #382f2014,
+    0 0 0 1px #382f201f;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.mini-preview button {
+  display: flex;
+  width: 100%;
+  padding: 0;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  outline-offset: -3px;
+}
+.mini-preview .mini-toggle {
+  height: var(--mini-header);
+  padding: 0 10px;
+  background: #fcfbf8ed;
+  color: #57534b;
+  font-size: 12px;
+  font-weight: 650;
+  gap: 6px;
+}
+.mini-preview .icon {
+  width: 16px;
+  height: 16px;
+}
+.mini-preview .mini-toggle .icon:last-child {
+  margin-left: auto;
+}
+.mini-preview.small .mini-toggle {
+  padding: 0 8px;
+  font-size: 11px;
+  gap: 4px;
+}
+.mini-preview.small .icon {
+  width: 14px;
+  height: 14px;
+}
+.mini-preview.folded .mini-toggle {
+  padding: 0 12px;
+}
+.mini-preview .mini-turn {
+  height: calc(100% - var(--mini-header));
+  cursor: grab;
+  touch-action: none;
+  background: transparent !important;
+}
+.mini-preview .mini-turn:active {
+  cursor: grabbing;
+}
+#viewport[data-mini-nav] ~ #views {
+  left: var(--mini-end);
+  right: 10px;
+  transform: none;
+  width: max-content;
+  margin-inline: auto;
+}
+#viewport[data-mini-nav='compact'] ~ #views button,
+#viewport[data-mini-nav='tight'] ~ #views button {
+  padding: 0 9px;
+  gap: 5px;
+  font-size: 12px;
+}
+#viewport[data-mini-nav='tight'] ~ #views .icon {
+  display: none;
+}
 #views,
 .floating {
   position: absolute;

@@ -10,7 +10,7 @@
 
 [Clay Studio 2.0 열기](https://claymaker.eoulrimstudio.com/studio.html) · [제작 주문 페이지](https://claymaker.eoulrimstudio.com/)
 
-GitHub Pages는 `main` 브랜치의 정적 파일을 제공한다. 2.0은 `dev/clay-studio-2`에서 개발하고 검증했다. 업데이트 직후 이전 화면이 보이면 [버전이 포함된 주소](https://claymaker.eoulrimstudio.com/studio.html?v=2.0.0)로 열거나 새로고침한다.
+GitHub Pages는 `main` 브랜치의 정적 파일을 제공한다. 2.0은 `dev/clay-studio-2`에서 개발하고 검증했다. 업데이트 직후 이전 화면이 보이면 [버전이 포함된 주소](https://claymaker.eoulrimstudio.com/studio.html?v=2.0.1)로 열거나 새로고침한다.
 
 - **단일 파일 배포본**을 받았다면 `Clay-Studio-2.0.html`을 Chrome이나 Safari 등 WebGL 지원 브라우저에서 연다. 모델링과 JSON·PNG·STL 저장에는 서버나 인터넷 연결이 필요 없다. 브라우저의 로컬 파일 저장 정책은 다르므로 작업 중간에 JSON을 따로 저장하는 것이 좋다.
 - **Windows 소스 폴더**에서 `start.cmd`를 실행하면 Node.js를 찾아 로컬 서버와 브라우저를 연다. 실행 중 콘솔 창은 열어 둔다.
@@ -25,6 +25,8 @@ node server.mjs
 휴대폰에서는 위의 운영 페이지를 연다. 변경 사항을 배포 전에 검토할 때는 개발 브랜치 내용을 별도의 HTTPS 테스트 호스트에 올리고 `/studio.html`을 연다. 서버는 .js 파일을 JavaScript MIME으로 제공해야 한다.
 
 ## 첫 작품 만들기
+
+**정면과 윗면에서 점을 움직이면 왼쪽 위의 3D 미리보기가 실시간으로 바뀐다.** 작은 기물을 끌어서 다른 각도로 살펴보고, 한 번 누르면 기본 각도로 돌아온다. 제목의 −와 +로 접거나 펼칠 수 있다. 미리보기를 돌려도 큰 3D 화면과 저장할 사진의 각도는 유지된다.
 
 | 정면에서 깊이 조절 | 윗면에서 꽃잎 편집 | 출력 전 지지대 검토 |
 | --- | --- | --- |
@@ -45,6 +47,7 @@ node server.mjs
 | 작업 | 휴대폰·태블릿 | PC |
 | --- | --- | --- |
 | 회전 | 3D에서 한 손가락 드래그 | 왼쪽 버튼 드래그 |
+| 작은 3D 미리보기 | 끌어서 회전, 탭으로 각도 초기화 | 드래그 또는 방향키로 회전, 클릭 또는 Enter로 초기화 |
 | 확대·이동 | 두 손가락 핀치·이동 | 휠과 Shift + 드래그 |
 | 제어점 편집 | 정면·윗면의 점을 누르고 이동 | 클릭 후 드래그, Delete로 중간 점 삭제 |
 | 화면 정리 | 편집창 손잡이를 위아래로 밀거나 도구를 다시 누른다 | 전체 보기로 방향과 배율 복귀 |

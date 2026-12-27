@@ -131,7 +131,8 @@ async function exercise() {
   await sampleHeap();
   for (let i = 0; i < 144 * batches; i += 144) {
     const result = await page.evaluate((first) => window.batch(first), i);
-    assert.equal(result.frames, 144, 'one render per edit');
+    // Per batch: 144 editor views plus 96 small scissored perspective views.
+    assert.equal(result.frames, 240, 'one main pass per edit and one preview pass per orthographic edit');
     times.push(...result.times);
     elapsed += result.ms;
     last = result.stats;

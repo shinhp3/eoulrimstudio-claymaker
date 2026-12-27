@@ -1,7 +1,8 @@
-import { CameraRig } from './view-camera.js';
-import { drawEditor } from './view-editor.js';
-import { Interaction } from './view-input.js';
-import { Stage } from './view-stage.js';
+import { CameraRig } from './view-camera.js?v=2.0.1';
+import { drawEditor } from './view-editor.js?v=2.0.1';
+import { Interaction } from './view-input.js?v=2.0.1';
+import { Stage } from './view-stage.js?v=2.0.1';
+import { MiniPreview } from './view-mini.js';
 
 /** Public adapter. The renderer never mutates a project, mesh, or history. */
 export class Viewport {
@@ -41,11 +42,15 @@ export class Viewport {
   }
 
   update(model, mesh, options) {
-    if (this.model && this.model.preset !== model.preset) this.rig.reset(true);
+    if (this.model && this.model.preset !== model.preset) {
+      this.rig.reset(true);
+      this.mini?.rig.reset();
+    }
     if (this.rig.view !== options.view) {
       this.input.cancel();
       this.handles = [];
       this.rig.view = options.view;
+      if (options.view === 'perspective') this.mini?.hide();
       if (this.overlay.animate && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
         for (const node of [this.canvas, this.overlay]) node.animate({ opacity: [0.6, 1] }, 110);
       }
@@ -86,8 +91,20 @@ export class Viewport {
     if (!model || !w || !h) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2400000 / (w * h)));
     const compare = options.compare && rig.view === 'perspective';
+    const editing = rig.view !== 'perspective' && !options.inspection;
+    if (editing) this.mini ||= new MiniPreview(container, () => this.invalidate());
+    const inset = editing ? this.mini.layout(w, h) : null;
     stage.setModel(model, mesh);
-    const camera = rig.frame(model, stage.bounds, w, h, compare, this.input.dragging, options.inspection);
+    const camera = rig.frame(
+      model,
+      stage.bounds,
+      w,
+      h,
+      compare,
+      this.input.dragging,
+      options.inspection,
+      inset
+    );
     const renderRatio = Math.min(dpr, stage.budget.ratio, Math.sqrt(stage.budget.pixels / (w * h)));
     stage.draw(camera, rig, renderRatio, options.grid, compare, options.inspection);
     if (overlay.width !== Math.round(w * dpr)) overlay.width = Math.round(w * dpr);
@@ -96,6 +113,7 @@ export class Viewport {
     ctx.clearRect(0, 0, w, h);
     this.handles =
       rig.view === 'perspective' ? [] : drawEditor(ctx, rig, model, options, this.input.dragging, mesh);
+    if (inset) this.mini.paint(ctx, stage, model, inset, w, h);
   }
 
   // Render and read synchronously in one frame; preserveDrawingBuffer is not
@@ -125,6 +143,7 @@ export class Viewport {
     cancelAnimationFrame(this.ticket);
     this.input.dispose();
     this.resize.disconnect();
+    this.mini?.dispose();
     this.stage.dispose();
     this.canvas.remove();
     this.overlay.remove();

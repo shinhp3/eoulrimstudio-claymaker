@@ -1,5 +1,4 @@
 import { radiusAt, sectionRadius, sectionAngle } from './geometry.js';
-import { radialMetric } from './geo-curves.js';
 import { verticalSection, horizontalSection as horizontalCut } from './sections.js';
 
 const tau = Math.PI * 2;
@@ -188,7 +187,7 @@ function frontSection(ctx, rig, model, detail = false, mesh = null) {
 
 function rimDetail(ctx, rig, model, selected) {
   const { x, y, width, height, scale, center } = rig.detail;
-  const left = (rig.w - width) / 2,
+  const left = rig.detail.left,
     top = y - height / 2;
   ctx.save();
   ctx.beginPath();
@@ -347,10 +346,4 @@ export function drawEditor(ctx, rig, model, options, dragging, mesh) {
     }
   }
   return handles;
-}
-
-// Fraction of an actual display radius moved by one multiplier unit. Use
-// exactly the same polar evaluator as the loft, including taper and twist.
-export function radialGain(model, handle, slice, scale) {
-  return radialMetric(model, handle.angle, slice).gain * scale;
 }

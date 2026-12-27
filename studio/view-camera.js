@@ -57,7 +57,7 @@ export class CameraRig {
 
   // Do not re-fit while a control is being dragged. The point must track the
   // finger even when that specific point is the new maximum width or height.
-  frame(model, bounds, w, h, compare, freeze = false, photo = false) {
+  frame(model, bounds, w, h, compare, freeze = false, photo = false, inset = null) {
     this.w = w;
     this.h = h;
     const p = this.pose;
@@ -112,21 +112,49 @@ export class CameraRig {
         const safeH = front ? areaH * 0.8 : Math.min(areaH * 0.8, Math.max(areaH - 52, h * 0.44));
         this.base = Math.min((w * 0.7) / dx, safeH / dy);
         this.midZ = front ? height / 2 : 0;
+        this.previewShift = 0;
+        if (inset) {
+          const right = inset.x + inset.width,
+            bottom = inset.y + inset.height;
+          const v = h / 2 + cy - bottom,
+            u = w / 2 - right;
+          const r = this.base * dy * 0.5;
+          // Keep the lower edge fixed and leave room for touch targets above.
+          // The top projection is bounded by a circle, the front by a box.
+          const R = r + 24;
+          const gap = front
+            ? this.base * dx * 0.5 + 12 > u
+              ? (r + 10 - v) * 0.5
+              : 0
+            : (R * R - u * u - v * v) / (2 * Math.max(1, R + v));
+          this.previewShift = clamp(gap, 0, r * 0.28);
+          this.base *= 1 - this.previewShift / r;
+        }
         // A shallow plate may be only 20 px tall on a phone. A draggable
         // close-up of its rim keeps the whole, true-scale silhouette visible.
         this.detail = null;
         if (front && !p.x && !p.y && p.zoom === 1 && areaH >= 192 && dy * this.base < areaH * 0.23) {
           const left = Math.min(...model.profile.map((point) => point.r));
-          const width = Math.min(w - 60, 350),
-            height = Math.min(160, areaH * 0.44);
+          const height = Math.min(160, areaH * 0.44);
+          let width = Math.min(w - 60, 350);
+          let start = (w - width) * 0.5;
+          if (
+            inset &&
+            inset.y + inset.height + 8 > reserve + areaH * 0.06 &&
+            inset.x + inset.width + 10 > start
+          ) {
+            start = inset.x + inset.width + 10;
+            width = Math.min(width, w - start - 12);
+          }
           const scale = Math.min((width - 48) / (nominal - left), (height - 42) / dy);
           if (scale / this.base > 1.7) {
             this.detail = {
               width,
+              left: start,
               height,
               scale,
               shift: height * 0.51,
-              x: w / 2 - ((nominal + left) * scale) / 2,
+              x: start + width / 2 - ((nominal + left) * scale) / 2,
               y: reserve + areaH * 0.06 + height / 2,
               center: dy / 2,
             };
@@ -134,6 +162,7 @@ export class CameraRig {
         }
       }
       if (this.detail) cy += this.detail.shift;
+      cy += this.previewShift || 0;
       this.scale = this.base * p.zoom;
       this.x = w / 2 + p.x;
       this.y = h / 2 + cy + p.y + this.midZ * this.scale;
