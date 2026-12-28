@@ -224,7 +224,32 @@ try {
   await enter('rotation', 38);
   await page.locator('summary').filter({ hasText: '높이별' }).tap();
   await enter('twist', -9);
-  await enter('slice', 80);
+
+  // Repainting the same path can round one antialiased pixel differently.
+  // Compare every rendered handle center before rasterization. The selected
+  // handle and its halo share a center. The drag below still uses real pixels.
+  async function positionsAfter(action) {
+    await canvas.evaluate((el) => {
+      const ctx = el.getContext('2d');
+      const arc = ctx.arc;
+      el.centers = new Map();
+      ctx.arc = function (x, y, ...args) {
+        el.centers.set([x, y].join(','), { x, y });
+        return arc.call(this, x, y, ...args);
+      };
+    });
+    await action();
+    await tick();
+    const positions = await canvas.evaluate((el) => {
+      const points = [...el.centers.values()];
+      delete el.getContext('2d').arc;
+      delete el.centers;
+      return points.sort((a, b) => a.x - b.x || a.y - b.y);
+    });
+    assert.equal(positions.length, 12);
+    return positions;
+  }
+  const original = await positionsAfter(() => enter('slice', 80));
   assert.equal(await summary(), '수정 4개');
   assert.equal(
     await panel.locator('#num-rotation').evaluate((el) => el.closest('.field').dataset.edited),
@@ -233,17 +258,10 @@ try {
   await shot('editing');
   const model = await save();
   assert.deepEqual([model.section.rotation, model.section.aspect, model.section.twist], [38, 0.78, -9]);
-  // Read just the editor overlay. A composite screenshot also includes
-  // transient states on the floating button and the separate WebGL preview.
-  const overlay = () => canvas.evaluate((el) => el.toDataURL());
-  const original = await overlay();
-  await tap('fit');
-  await tick();
-  const aligned = await overlay();
-  assert.ok(original !== aligned, 'rotated top view did not realign');
-  await tap('fit');
-  await tick();
-  assert.ok(aligned === (await overlay()), 'centering twice changed the axis');
+  const aligned = await positionsAfter(() => tap('fit'));
+  assert.notDeepEqual(original, aligned, 'rotated top view did not realign');
+  assert.ok(Math.abs(aligned[0].y - aligned.at(-1).y) < 1e-6, 'opposite tips are not horizontal');
+  assert.deepEqual(await positionsAfter(() => tap('fit')), aligned, 'centering twice changed the axis');
   assert.deepEqual(await save(), model, 'camera changes leaked into model');
   await shot('aligned');
   await tap('undo');
