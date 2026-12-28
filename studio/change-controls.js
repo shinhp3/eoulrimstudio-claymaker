@@ -8,11 +8,13 @@ const selectors = {
   lock: '[data-act^="lock:"][aria-pressed="true"]',
   mode: '[data-act^="mode:"][aria-pressed="true"]',
   symmetry: '.check',
+  radial: '#num-radialMM',
   added: '.step b',
   removed: '.pair',
 };
 function target(key) {
   const root = scope();
+  if (key === 'radial') return root.querySelector(selectors.radial)?.closest('.field');
   return selectors[key]
     ? root.querySelector(selectors[key])
     : root.querySelector('#num-' + key)?.closest('.field');
@@ -24,14 +26,13 @@ function mark(row, related) {
   node.dataset.edited = related ? 'linked' : 'changed';
   const prior = (related ? '연동 · 기본 ' : '기본 ') + row.old;
   const label = node.querySelector('label');
-  if (label) {
+  if (label && row.key !== 'radial') {
     label.dataset.prior = prior;
     node.querySelector('input').setAttribute('aria-description', prior);
   }
   node.closest('details')?.querySelector('summary')?.setAttribute('data-edited', 'changed');
   if (row.key === 'kind')
     node.querySelector('[aria-pressed="true"]')?.setAttribute('data-edited', 'changed');
-  if (row.key === 'radial') target('radialMM')?.setAttribute('data-edited', 'linked');
 }
 
 export function showEdits({ rows, linked }, ui, section) {

@@ -153,6 +153,16 @@ try {
   await page.locator('#dialog [data-act=close]').first().tap();
   await tap('view:top');
   await tick();
+  const symmetry = inside.locator('[data-key=symmetry]');
+  assert.equal(await symmetry.isChecked(), true);
+  assert.equal(await symmetry.evaluate((el) => !!el.closest('details')), false);
+  await tap('tool:section');
+  assert.ok(await act('symmetry').isVisible(), 'a collapsed sheet hid the symmetry switch');
+  await tap('symmetry');
+  assert.equal(await act('symmetry').getAttribute('aria-pressed'), 'false');
+  await tap('undo');
+  await tap('tool:section');
+  assert.equal(await symmetry.isChecked(), true);
   assert.equal(await summary(), '수정 내역');
   await resize([12, 25, 39, 52, 67, 81, 100]);
   await resize([-15, -33, -46], true);
@@ -250,6 +260,11 @@ try {
     return positions;
   }
   const original = await positionsAfter(() => enter('slice', 80));
+  assert.equal(await page.locator('.slice-value').innerText(), '80% · 12.8 mm');
+  assert.equal(await page.locator('.mini-height').innerText(), '80%');
+  const switchBox = await symmetry.boundingBox();
+  const scroller = await inside.boundingBox();
+  assert.ok(switchBox.y >= scroller.y && switchBox.y + switchBox.height <= scroller.y + scroller.height);
   assert.equal(await summary(), '수정 4개');
   assert.equal(
     await panel.locator('#num-rotation').evaluate((el) => el.closest('.field').dataset.edited),
@@ -372,6 +387,9 @@ try {
   await tap('confirm-reset');
   await tick();
   await checkEditor('front', 'profile');
+  assert.equal(await page.locator('.mini-height').textContent(), '');
+  assert.equal(await input('below').isVisible(), false);
+  assert.equal(await act('lock:both').isVisible(), false);
   assert.equal(await inside.locator('.step b').innerText(), point);
   assert.deepEqual(await save(), fresh);
   await tap('undo');
@@ -381,6 +399,7 @@ try {
   await tap('confirm-reset');
   await tick();
   await checkEditor('perspective', 'dimensions');
+  assert.equal(await input('floor').isVisible(), false);
   assert.equal(await act('compare').getAttribute('aria-pressed'), 'true');
   assert.deepEqual(await save(), fresh);
   await tap('undo');
@@ -394,6 +413,19 @@ try {
   await page.reload();
   await handle.waitFor();
   assert.equal(await summary(), '수정 5개');
+  assert.deepEqual(await save(), direct);
+  // Open a slice, cross the phone landscape and tablet breakpoints and return.
+  await tap('view:top');
+  if (!(await layers.evaluate((el) => el.open))) await layers.locator('summary').tap();
+  await enter('slice', 52);
+  const initialSize = page.viewportSize();
+  for (const size of [{ width: 915, height: 412 }, { width: 1024, height: 768 }, initialSize]) {
+    await page.setViewportSize(size);
+    await tick();
+    assert.equal(await layers.evaluate((el) => el.open), true);
+    assert.equal(await input('slice').inputValue(), '52');
+    assert.equal(await page.locator('.mini-height').innerText(), '52%');
+  }
   assert.deepEqual(await save(), direct);
   assert.deepEqual(errors, []);
   console.log(

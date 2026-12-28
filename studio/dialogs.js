@@ -1,9 +1,9 @@
 import { icon } from './icons.js?v=2.0.3';
-import { button, label, colorName } from './panels.js?v=2.0.3';
+import { button, label, colorName } from './panels.js?v=2.0.5';
 import { presets } from './presets.js';
-import { round } from './project.js';
-import { inquiry, embedded, sendToOrder } from './services.js';
-import { Viewport } from './viewport.js?v=2.0.3';
+import { round } from './project.js?v=2.0.5';
+import { inquiry, embedded, sendToOrder } from './services.js?v=2.0.5';
+import { Viewport } from './viewport.js?v=2.0.5';
 
 const $ = (id) => document.getElementById(id);
 const dlg = $('dialog');
@@ -117,9 +117,9 @@ export function help() {
   dialog(
     'Clay Studio 사용 방법',
     `
-    <h3>01　기본 형태 선택</h3><p>프리셋에서 원하는 기물을 선택하세요. 새 형태를 골라도 실행 취소로 돌아갈 수 있어요.</p>
-    <h3>02　정면에서 빚기</h3><p>오른쪽 점을 움직여 반지름과 높이를 바꿉니다. 점을 선택해 수치, 곡률, 잠금을 설정하세요. 빈 곳을 누르면 선택이 풀립니다. 단면 보기를 켜면 중심을 지나는 내벽과 바닥이 황토색으로 표시됩니다. 비원형 기물의 점선은 무늬를 넣기 전의 기준 곡선입니다.</p>
-    <h3>03　윗면에서 무늬 만들기</h3><p>꽃잎이나 다각형을 고르고 점을 안팎으로 당겨 보세요. 대칭을 끄면 한 점씩 움직일 수 있습니다. 높이별 단면에서 입구에만 무늬를 줄 수도 있어요.</p>
+    <h3>01　기본 형태 선택</h3><p>프리셋을 바꾸면 윗면 무늬와 정면에서 점을 당긴 정도가 새 기물의 비율에 맞춰 이어집니다. 새 기물의 기본 모양으로 시작하려면 모델 초기화를 누르세요.</p>
+    <h3>02　정면에서 빚기</h3><p>오른쪽 점을 움직여 기물의 폭과 높이를 바꿉니다. 단면 보기를 켜면 점이 중심을 지나는 단면의 바깥선을 따라가고, 끄면 앞에서 본 윤곽을 따라갑니다. 점을 선택하면 가로 위치와 높이를 입력할 수 있습니다.</p>
+    <h3>03　윗면에서 무늬 만들기</h3><p>대칭 편집을 켜면 표시된 점들이 함께 움직입니다. 한 점씩 바꾸려면 끄세요. 높이별 단면에서 보는 높이를 조절하면 바닥에서 잰 높이와 3D 미리보기의 주황색 선이 함께 바뀝니다.</p>
     <h3>04　3D로 확인하기</h3><p>정면과 윗면의 왼쪽 위에 작은 3D 미리보기가 보입니다. 기물을 끌면 미리보기만 회전하고 가볍게 누르면 원래 각도로 돌아옵니다. 제목을 눌러 접거나 펼치세요.</p>
     <p>큰 3D 화면에서는 한 손가락으로 회전하고 두 손가락으로 확대하거나 이동하세요. PC에서는 휠로 확대하고 Shift를 누른 채 드래그해 이동합니다. 종이컵은 지름 72 mm, 높이 73 mm입니다.</p>
     <h3>05　출력 준비</h3><p>치수 설정에서 완성 크기를 입력하세요. 내보내기에서 메시를 검사하고 STL을 저장합니다. 원형 제작에만 직접 확인한 선형 수축률을 적용하세요.</p>

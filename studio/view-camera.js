@@ -68,7 +68,7 @@ export class CameraRig {
 
   // Do not re-fit while a control is being dragged. The point must track the
   // finger even when that specific point is the new maximum width or height.
-  frame(model, bounds, w, h, compare, freeze = false, photo = false, inset = null) {
+  frame(model, bounds, w, h, compare, freeze = false, photo = false, inset = null, edge = null) {
     this.w = w;
     this.h = h;
     const p = this.pose;
@@ -117,8 +117,7 @@ export class CameraRig {
       this.cupY = (radius + 48) * Math.sin(p.yaw);
     } else {
       if (!freeze || !this.base) {
-        const nominal = Math.max(...model.profile.map((point) => point.r));
-        const dx = front ? Math.max(radius, nominal) * 2 : 2 * radius;
+        const dx = 2 * radius;
         const dy = front ? height : 2 * radius;
         const safeH = front ? areaH * 0.8 : Math.min(areaH * 0.8, Math.max(areaH - 52, h * 0.44));
         this.base = Math.min((w * 0.7) / dx, safeH / dy);
@@ -145,7 +144,8 @@ export class CameraRig {
         // close-up of its rim keeps the whole, true-scale silhouette visible.
         this.detail = null;
         if (front && !p.x && !p.y && p.zoom === 1 && areaH >= 192 && dy * this.base < areaH * 0.23) {
-          const left = Math.min(...model.profile.map((point) => point.r));
+          const left = edge?.minRight ?? Math.min(...model.profile.map((point) => point.r));
+          const right = edge?.maxX ?? Math.max(...model.profile.map((point) => point.r));
           const height = Math.min(160, areaH * 0.44);
           let width = Math.min(w - 60, 350);
           let start = (w - width) * 0.5;
@@ -157,7 +157,7 @@ export class CameraRig {
             start = inset.x + inset.width + 10;
             width = Math.min(width, w - start - 12);
           }
-          const scale = Math.min((width - 48) / (nominal - left), (height - 42) / dy);
+          const scale = Math.min((width - 48) / (right - left), (height - 42) / dy);
           if (scale / this.base > 1.7) {
             this.detail = {
               width,
@@ -165,7 +165,7 @@ export class CameraRig {
               height,
               scale,
               shift: height * 0.51,
-              x: start + width / 2 - ((nominal + left) * scale) / 2,
+              x: start + width / 2 - ((right + left) * scale) / 2,
               y: reserve + areaH * 0.06 + height / 2,
               center: dy / 2,
             };

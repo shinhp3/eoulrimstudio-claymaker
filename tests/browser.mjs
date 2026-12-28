@@ -295,6 +295,21 @@ try {
   await setNumber('sharp', 62);
   const six = await project();
   const first = await miniImage();
+  const layerToggle = page.locator('#inspector summary').filter({ hasText: '높이별 단면' });
+  await layerToggle.tap();
+  await setNumber('slice', 50);
+  assert.equal(await page.locator('.slice-value').innerText(), '50% · 8 mm');
+  assert.equal(await page.locator('.mini-height').innerText(), '50%');
+  assert.ok(
+    (await visualChange(first, await miniImage())) > 0.002,
+    'preview did not mark the current height'
+  );
+  assert.deepEqual(await project(), six, 'viewing a slice edited the design');
+  await setNumber('slice', 100);
+  await layerToggle.tap();
+  await frames();
+  assert.equal(await page.locator('.mini-height').textContent(), '');
+  assert.ok((await visualChange(first, await miniImage())) < 0.001, 'preview stripe leaked after closing');
   const frame = await mini.boundingBox();
   const center = { x: frame.x + frame.width / 2, y: frame.y + frame.height / 2 };
   await gesture([center], [{ x: center.x + 24, y: center.y + 20 }], mini);
@@ -322,12 +337,49 @@ try {
     'repeated petal edits'
   );
   await tap('undo');
-  await page.locator('#inspector summary').filter({ hasText: '대칭 및 제어점' }).tap();
+  assert.ok(await page.locator('input[data-key="symmetry"]').isVisible());
   await page.locator('input[data-key="symmetry"]').tap();
   await frames();
   await pull();
-  const free = (await project()).section.points;
+  const sculpted = await project();
+  const free = sculpted.section.points;
   assert.ok(free[0].radius < 0.99 && free.slice(1).every((p) => p.radius === 1), 'independent radial edit');
+  // The edited +X petal sits on the cut plane. Verify the displayed front
+  // coordinate, transfer the whole pattern, edit a new profile and undo both.
+  const gain = (1 + sculpted.section.bulge) * free[0].radius;
+  await tap('view:front');
+  await frames();
+  const beforeSwap = await point();
+  assert.ok(Math.abs(beforeSwap[0] - sculpted.profile[2].r * gain) < 0.01);
+  assert.equal(beforeSwap[1], sculpted.profile[2].z);
+  await tool('presets');
+  await tap('category:1', '#inspector');
+  await tap('preset:cup', '#inspector');
+  const cup = await project();
+  assert.equal(cup.preset, 'cup');
+  assert.equal(cup.profile.at(-1).z, 95);
+  assert.deepEqual(cup.section, sculpted.section);
+  const mapped = cup.profile.findIndex((p) => Math.abs(p.z - (95 * z) / 16) < 0.001);
+  assert.ok(mapped > 0, 'lost the normalized front height when switching presets');
+  assert.ok(Math.abs(cup.profile[mapped].r - (38 * r) / 80) < 0.001, 'the local radial offset was lost');
+  await tap('view:front');
+  await frames();
+  const cupPoint = await point();
+  const cupIndex = (await current()) - 1;
+  const sourcePoint = cup.profile[cupIndex];
+  assert.ok(Math.abs(cupPoint[0] - sourcePoint.r * gain) < 0.01);
+  const handle = await selectedMarker(canvas);
+  await gesture([handle], [{ x: handle.x + 11, y: handle.y - 9 }]);
+  const moved = await project();
+  assert.deepEqual(moved.section, cup.section);
+  assert.ok(moved.profile[cupIndex].r > sourcePoint.r && moved.profile[cupIndex].z > sourcePoint.z);
+  assert.ok(Math.abs((await point())[0] - moved.profile[cupIndex].r * gain) < 0.01);
+  await tap('undo');
+  assert.deepEqual(await project(), cup);
+  await tap('undo');
+  assert.deepEqual(await project(), sculpted);
+  await tap('view:top');
+  console.log(engine, 'top-to-front sync, pattern transfer, new profile drag and undo passed');
   await tap('undo');
   await tap('undo');
   assert.deepEqual(await project(), six, 'two undos restore symmetry and all radii');

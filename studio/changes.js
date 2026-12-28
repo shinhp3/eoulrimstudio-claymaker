@@ -1,6 +1,7 @@
 import { createModel } from './presets.js';
-import { last, round, bounds } from './project.js';
+import { last, round, bounds } from './project.js?v=2.0.5';
 import { buildMesh } from './geometry.js';
+import { corresponding, commonScale } from './profile-match.js?v=2.0.5';
 
 // Compare editable values to the recipe, not to the last automatic save.
 // The reference measurements are computed once per preset, never per drag.
@@ -26,49 +27,7 @@ const typeName = { smooth: '부드럽게', sharp: '뾰족하게', corner: '꺾�
 const lockName = { none: '자유', r: '좌우 고정', z: '높이 고정', both: '잠금' };
 const value = (x, unit = '') => (typeof x === 'number' ? round(x) + unit : x);
 
-// Insertions and deletions must not turn every following point into an edit.
-// Match the ordered profiles by normalized height with the two endpoints fixed.
-function corresponding(old, current) {
-  const n = old.length,
-    m = current.length;
-  if (n === m) return current.map((_, i) => i);
-  const a = old.map((p) => p.z / old.at(-1).z);
-  const b = current.map((p) => p.z / current.at(-1).z);
-  const score = Array.from({ length: n }, () => Array(m).fill(Infinity));
-  score[0][0] = 0;
-  for (let i = 0; i < n - 1; i++) {
-    for (let j = 0; j < m - 1; j++) {
-      if (!i && !j) continue;
-      score[i][j] = Math.min(
-        i && j ? score[i - 1][j - 1] + Math.abs(a[i] - b[j]) : Infinity,
-        i ? score[i - 1][j] + 1 : Infinity,
-        j ? score[i][j - 1] + 1 : Infinity
-      );
-    }
-  }
-  const ids = Array(m).fill(-1);
-  ids[0] = 0;
-  ids[m - 1] = n - 1;
-  let i = n - 2,
-    j = m - 2;
-  while (i || j) {
-    if (i && score[i][j] === score[i - 1][j] + 1) i--;
-    else if (j && score[i][j] === score[i][j - 1] + 1) j--;
-    else ids[j--] = i--;
-  }
-  return ids;
-}
-
-// One dimension edit scales many control points. Count it once, even if
-// a user has subsequently moved an individual point.
-function commonScale(old, points, ids, key) {
-  const ratios = points.flatMap((p, i) => (old[ids[i]]?.[key] ? [p[key] / old[ids[i]][key]] : []));
-  const middle = ratios.sort((a, b) => a - b)[Math.floor(ratios.length / 2)];
-  const matches = ratios.filter((x) => Math.abs(x - middle) < 1e-7).length;
-  return matches >= 2 && matches > ratios.length / 2 && Math.abs(middle - 1) > 1e-7 ? middle : 1;
-}
-
-export function changesFor(m, size) {
+export function changesFor(m, size, edge) {
   const { model: base, size: original } = reference(m.preset);
   const s = m.section,
     b = base.section;
@@ -101,13 +60,14 @@ export function changesFor(m, size) {
 
   m.profile.forEach((p, i) => {
     const a = base.profile[ids[i]];
+    const x = edge ? edge.at(m.footH + p.z) : p.r;
     const point = (key, title, from, to, unit = '', related = false) =>
       add('profile', key, i + 1 + '번 점 ' + title, from, to, unit, i, related);
     if (!a) {
-      point('added', '추가', '없음', round(p.r) + ' / ' + round(p.z) + ' mm');
+      point('added', '추가', '없음', round(x) + ' / ' + round(p.z) + ' mm');
       return;
     }
-    point('r', '반지름', a.r, p.r, ' mm', round(a.r * scaleR) === round(p.r));
+    point('r', '가로 위치', a.r, x, ' mm', round(a.r * scaleR) === round(p.r));
     point('z', '높이', a.z, p.z, ' mm', round(a.z * scaleZ) === round(p.z));
     point('type', '모양', typeName[a.type], typeName[p.type]);
     point('lock', '이동 제한', lockName[a.lock], lockName[p.lock]);
@@ -157,8 +117,8 @@ export function changesFor(m, size) {
   if (n !== regularCount) section('points', '제어점 수', regularCount, n, '개');
   const group = s.symmetry ? n / s.count : n;
   s.points.slice(0, group).forEach((p, i) => {
-    const title = i + 1 + '번 점' + (s.symmetry ? '과 대칭점' : '');
-    section('radial', title + ' 배율', 100, p.radius * 100, '%', i);
+    const title = i + 1 + '번 점';
+    section('radial', title + (s.symmetry ? ' 대칭 이동' : ' 이동'), 100, p.radius * 100, '%', i);
     section('angle', title + ' 각도', (360 * i) / n, p.angle, '°', i);
   });
   return { rows, linked };

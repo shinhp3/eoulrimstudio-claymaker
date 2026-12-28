@@ -1,7 +1,37 @@
-import { last, clamp, movePoint, moveRadial, resizeRadials, mirrorRadials, chooseKind } from './project.js';
+import { last, clamp, moveRadial, resizeRadials, mirrorRadials, chooseKind } from './project.js?v=2.0.5';
 import { radialPosition } from './geo-curves.js';
+import { moveFrontPoint } from './front-profile.js?v=2.0.5';
+import { createModel } from './presets.js';
+import { transferProfile } from './profile-transfer.js?v=2.0.5';
 
-export function edit(m, key, v, ui = {}, d) {
+// Carry edits on both axes. An untouched oval plate must
+// still switch to the circular mouth of a stock cup, and vice versa.
+export function changePreset(model, id) {
+  if (id === model.preset) return model;
+  const source = createModel(model.preset);
+  const next = createModel(id);
+  transferProfile(model, source, next);
+  const current = model.section;
+  const defaults = source.section;
+  // A depth measurement by itself adjusts scaleY, not the editable pattern.
+  // Preserve its proportions when transferring a sculpted pattern, but don't
+  // turn a stock cup oval just because a previous plate was resized.
+  const keys = ['kind', 'count', 'aspect', 'rotation', 'twist', 'mode'];
+  if (current.mode !== 'all') keys.push('from', 'to');
+  if (current.kind === 'polygon') keys.push('round');
+  if (current.kind === 'flower' || current.kind === 'wave') keys.push('round', 'dip', 'bulge', 'sharp');
+  if (
+    keys.some((k) => current[k] !== defaults[k]) ||
+    current.points.length !== defaults.points.length ||
+    current.points.some((p, i) => p.angle !== defaults.points[i].angle || p.radius !== 1)
+  ) {
+    next.section = { ...current, points: current.points.map((p) => ({ ...p })) };
+  } else next.section.symmetry = current.symmetry;
+  if (model.name !== source.name) next.name = model.name;
+  return next;
+}
+
+export function edit(m, key, v, ui = {}, d, mesh) {
   const s = m.section,
     p = m.profile,
     h = last(m).z;
@@ -40,7 +70,7 @@ export function edit(m, key, v, ui = {}, d) {
       break;
     case 'r':
     case 'z':
-      movePoint(m, ui.front, { [key]: v });
+      moveFrontPoint(m, ui.front, { [key]: v }, ui.cut ?? true, mesh);
       break;
     case 'curve':
     case 'below':
@@ -70,10 +100,22 @@ export function edit(m, key, v, ui = {}, d) {
       resizeRadials(s, n);
       break;
     }
-    case 'symmetry':
+    case 'symmetry': {
+      const active = s.points[ui.top];
+      const count = s.points.length;
+      const radius = active?.radius;
       s.symmetry = v;
-      if (v) mirrorRadials(s);
+      if (v) {
+        mirrorRadials(s);
+        // When re-linking, the point just shaped by hand is the reference,
+        // even if it wasn't a member of the first repeating segment.
+        if (active) {
+          ui.top = Math.round((ui.top * s.points.length) / count) % s.points.length;
+          moveRadial(s, ui.top, radius);
+        }
+      }
       break;
+    }
     case 'radial':
       moveRadial(s, ui.top, v / 100);
       break;

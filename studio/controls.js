@@ -47,10 +47,9 @@ export function updateControls(parent, html, preserve = true) {
   // Resetting a pattern can remove several sliders before the open group.
   // Match sections by their heading so their state follows them when they move.
   const expanded = new Map();
-  for (const group of parent.querySelectorAll('details'))
-    expanded.set(group.querySelector('summary').textContent, group.open);
+  for (const group of parent.querySelectorAll('details')) expanded.set(group.dataset.group, group.open);
   for (const group of template.content.querySelectorAll('details')) {
-    const open = expanded.get(group.querySelector('summary').textContent);
+    const open = expanded.get(group.dataset.group);
     if (open !== undefined) group.open = open;
   }
   reconcile(parent, template.content);

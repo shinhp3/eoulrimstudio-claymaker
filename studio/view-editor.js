@@ -1,5 +1,6 @@
 import { radiusAt, sectionRadius, sectionAngle } from './geometry.js';
-import { verticalSection, horizontalSection as horizontalCut } from './sections.js';
+import { horizontalSection as horizontalCut } from './sections.js';
+import { frontOutline } from './front-profile.js?v=2.0.5';
 
 const tau = Math.PI * 2;
 const accent = '#aa5839';
@@ -159,48 +160,31 @@ function cutSurface(ctx, rig, paths) {
   ctx.stroke();
 }
 
-function frontSection(ctx, rig, model, detail = false, mesh = null) {
-  const { profile, footH } = model;
+function frontSection(ctx, rig, model, edge, detail = false) {
   const { x, y, scale } = rig;
-  const Y = (z) => y - (z + footH) * scale;
-  const contour = [];
-  const handles = profile.map(({ r, z, type, lock }, i) => {
-    if (i) {
-      const from = profile[i - 1].z;
-      const n = Math.min(70, Math.max(10, Math.ceil(((z - from) * scale) / 3)));
-      for (let j = 1; j < n; j++) {
-        const s = from + (j * (z - from)) / n;
-        contour.push([x + radiusAt(profile, s) * scale, Y(s)]);
-      }
-    }
-    contour.push([x + r * scale, Y(z)]);
-    return { x: x + r * scale, y: Y(z), r, z, type, lock, index: i, scale };
+  const Y = (z) => y - z * scale;
+  const project = ([px, z]) => [x + px * scale, Y(z)];
+  const contour = edge.right.map(project);
+  const handles = model.profile.map(({ z, type, lock }, index) => {
+    const height = z + model.footH;
+    const r = edge.at(height);
+    return { x: x + r * scale, y: Y(height), r, z, type, lock, index, scale };
   });
-  if (detail) {
-    line(ctx, contour, accent, 2.2);
-    return handles;
+  if (!detail) {
+    if (edge.surface) cutSurface(ctx, rig, [edge.surface]);
+    else {
+      const left = edge.left.map(project);
+      line(ctx, left, '#8f7765', 1.4);
+      line(ctx, [left.at(-1), contour.at(-1)], '#8f7765');
+      line(ctx, [left[0], contour[0]], '#8f7765');
+    }
+    dimensions(ctx, rig, x + edge.minX * scale, x + edge.maxX * scale, contour.at(-1)[1], y, '');
   }
-  const mirror = contour.map(([px, py]) => [x * 2 - px, py]);
-  const top = contour.at(-1)[1],
-    bottom = contour[0][1];
-  if (mesh) cutSurface(ctx, rig, [verticalSection(mesh)]);
-  else {
-    line(ctx, mirror, '#8f7765', 1.4);
-    line(ctx, [mirror.at(-1), contour.at(-1)], '#8f7765');
-    line(ctx, [mirror[0], contour[0]], '#8f7765');
-  }
-  const extent = Math.max(...profile.map((p) => p.r)) * scale;
-  const nominal =
-    model.section.kind !== 'circle' ||
-    model.section.aspect !== 1 ||
-    (model.section.scaleY ?? 1) !== 1 ||
-    model.section.points.some((p) => p.radius !== 1);
-  line(ctx, contour, accent, 2.2, Boolean(mesh && nominal));
-  dimensions(ctx, rig, x - extent, x + extent, top, footH ? y : bottom, nominal ? '기준 지름' : '');
+  line(ctx, contour, accent, 2.2);
   return handles;
 }
 
-function rimDetail(ctx, rig, model, selected) {
+function rimDetail(ctx, rig, model, selected, edge) {
   const { x, y, width, height, scale, center } = rig.detail;
   const left = rig.detail.left,
     top = y - height / 2;
@@ -215,7 +199,7 @@ function rimDetail(ctx, rig, model, selected) {
   ctx.stroke();
   ctx.clip();
   const d = { x, y: y + center * scale, scale };
-  const handles = frontSection(ctx, d, model, true);
+  const handles = frontSection(ctx, d, model, edge, true);
   const first = handles[0],
     last = handles.at(-1);
   line(
@@ -275,7 +259,10 @@ function horizontalSection(ctx, rig, model, slice, mesh) {
     ctx.restore();
   }
   line(ctx, outline, accent, 2.1, false, mesh ? '#a8583800' : '#a8583814');
-  const axis = bearing && rig.h >= 340 && top > 109 ? '축 맞춤 · ' : '';
+  const axis =
+    bearing && Math.abs(bearing - sectionAngle(section, 0, slice)) < 1e-6 && rig.h >= 340 && top > 109
+      ? '축 맞춤 · '
+      : '';
   dimensions(ctx, rig, left, right, top, bottom, axis + '높이 ' + mm(z + model.footH));
   return section.points.map(({ angle, radius }) => {
     const a = sectionAngle(section, angle, slice);
@@ -299,7 +286,7 @@ function horizontalSection(ctx, rig, model, slice, mesh) {
   });
 }
 
-function marker(ctx, point, selected) {
+function marker(ctx, point, selected, linked = false) {
   const { x, y, type, lock } = point;
   const r = selected ? 6.5 : 4.5;
   if (selected) {
@@ -322,14 +309,21 @@ function marker(ctx, point, selected) {
   ctx.lineWidth = 2;
   ctx.strokeStyle = selected || lock === 'both' ? paper : accent;
   ctx.stroke();
+  if (linked) {
+    ctx.beginPath();
+    ctx.arc(x, y, 1.9, 0, tau);
+    ctx.fillStyle = accent;
+    ctx.fill();
+  }
 }
 
-/** Draw the editable, nominal front profile or a real slice at a single Z.
+/** Draw the front edge of the active solid or a real slice at a single Z.
  * The projected clay stays visible, desaturated, behind the editing plane. */
 export function drawEditor(ctx, rig, model, options, dragging, mesh) {
   const { selected, grid, slice, view } = options;
   ctx.lineJoin = ctx.lineCap = 'round';
   const front = view === 'front';
+  const edge = front ? frontOutline(mesh, options.cut) : null;
   const cut = options.cut ? mesh : null;
   if (cut) {
     ctx.fillStyle = '#efeee9ad';
@@ -337,7 +331,7 @@ export function drawEditor(ctx, rig, model, options, dragging, mesh) {
   }
   guides(ctx, rig, grid, front);
   const handles = front
-    ? frontSection(ctx, rig, model, false, cut)
+    ? frontSection(ctx, rig, model, edge)
     : horizontalSection(ctx, rig, model, slice, cut);
   const p = handles[selected];
   if (p)
@@ -351,16 +345,17 @@ export function drawEditor(ctx, rig, model, options, dragging, mesh) {
       1,
       true
     );
-  handles.forEach((p, i) => {
-    if (i !== selected) marker(ctx, p, false);
+  const step = !front && model.section.symmetry && p ? handles.length / model.section.count : 0;
+  handles.forEach((handle, i) => {
+    if (i !== selected) marker(ctx, handle, false, step > 0 && (i - selected) % step === 0);
   });
-  if (front && rig.detail) handles.push(...rimDetail(ctx, rig, model, selected));
+  if (front && rig.detail) handles.push(...rimDetail(ctx, rig, model, selected, edge));
   if (p) {
     marker(ctx, p, true);
     if (dragging) {
       const message = front
-        ? 'R ' + mm(p.r) + '  ·  Z ' + mm(p.z)
-        : '반지름 ' + mm(Math.hypot(p.x - rig.x, p.y - rig.y) / rig.scale);
+        ? '가로 ' + mm(p.r) + '  ·  높이 ' + mm(p.z)
+        : '중심에서 ' + mm(Math.hypot(p.x - rig.x, p.y - rig.y) / rig.scale);
       label(
         ctx,
         Math.min(rig.w - 88, Math.max(88, p.x)),

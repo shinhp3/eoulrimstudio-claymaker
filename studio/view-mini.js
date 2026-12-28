@@ -1,4 +1,4 @@
-import { CameraRig } from './view-camera.js?v=2.0.3';
+import { CameraRig } from './view-camera.js?v=2.0.5';
 import { icon } from './icons.js?v=2.0.3';
 
 // All coordinates are CSS pixels within the one editing viewport. Keep the
@@ -137,20 +137,24 @@ export class MiniPreview {
         (this.folded ? '' : icon('perspective')) +
         '<span>3D' +
         (width >= 148 ? ' 미리보기' : '') +
-        '</span>' +
+        '</span><span class="mini-height"></span>' +
         icon(this.folded ? 'plus' : 'minus');
+      this.heightText = this.toggle.querySelector('.mini-height');
       this.turn.hidden = this.folded;
     }
     return this.folded ? null : a;
   }
 
-  paint(ctx, stage, model, box, w, h) {
+  paint(ctx, stage, model, box, w, h, slice) {
     const { x, y, width, height, header } = box;
     const rig = this.rig;
     // Fit to the complete vessel even if the editor is zoomed into a point.
     rig.pose.zoom = 1.075;
     const camera = rig.frame(model, stage.bounds, width, height - header, false, false, true);
-    stage.drawInset(camera, rig, box, w, h);
+    const sliceZ = slice == null ? -1 : model.footH + model.profile.at(-1).z * slice;
+    const value = slice == null ? '' : +(slice * 100).toFixed(1) + '%';
+    if (this.heightText.textContent !== value) this.heightText.textContent = value;
+    stage.drawInset(camera, rig, box, w, h, sliceZ);
     ctx.save();
     ctx.beginPath();
     if (ctx.roundRect) ctx.roundRect(x, y, width, height, 13);

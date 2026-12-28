@@ -105,6 +105,31 @@ export function checkProject(m) {
   }));
   result.section = pick(seed.section, s);
   result.section.points = s.points.map((a) => pick(seed.section.points[0], a));
+  // Optional relative profile edits survive a save/reopen cycle. Existing
+  // projects without them still use the original version 2 schema.
+  if (m.profileWarp !== undefined) {
+    const warp = m.profileWarp;
+    if (
+      !Array.isArray(warp) ||
+      warp.length < 3 ||
+      warp.length > 40 ||
+      warp[0]?.at !== 0 ||
+      warp[0]?.to !== 0 ||
+      warp.at(-1)?.at !== 1
+    )
+      invalid('정면 편집의 기준 높이가 올바르지 않습니다.');
+    result.profileWarp = warp.map((a, i) => {
+      if (
+        !a ||
+        !num(a.at, 0, 1) ||
+        !num(a.to, 0, 1000) ||
+        !num(a.gain, 0.000001, 100000) ||
+        (i && (a.at <= warp[i - 1].at || a.to <= warp[i - 1].to))
+      )
+        invalid('정면 편집의 높이와 배율을 확인해 주세요.');
+      return { at: a.at, to: a.to, gain: a.gain };
+    });
+  }
   return result;
 }
 

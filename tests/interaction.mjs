@@ -39,7 +39,7 @@ try {
   await num('r').fill('49');
   await click('type:sharp');
   assert.equal(await act('type:sharp').getAttribute('aria-pressed'), 'true');
-  await p.locator('summary').filter({ hasText: '이동 제한' }).click();
+  await p.locator('summary').filter({ hasText: '세부 설정' }).click();
   await click('lock:z');
   assert.equal(await num('z').isDisabled(), true);
   await click('lock:none');

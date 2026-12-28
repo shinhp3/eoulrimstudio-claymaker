@@ -1,29 +1,29 @@
-import { Viewport } from './viewport.js?v=2.0.3';
+import { Viewport } from './viewport.js?v=2.0.5';
 import { bindSheet } from './sheet.js';
-import { changesFor } from './changes.js';
-import { showEdits, revealEdit } from './change-controls.js';
-import { updateControls, updateNavigation, bindControlInputs } from './controls.js?v=2.0.4';
+import { changesFor } from './changes.js?v=2.0.5';
+import { showEdits, revealEdit } from './change-controls.js?v=2.0.5';
+import { updateControls, updateNavigation, bindControlInputs } from './controls.js?v=2.0.5';
 import { buildMesh, footLimit, radiusAt } from './geometry.js';
 import { radialPosition } from './geo-curves.js';
+import { frontOutline, moveFrontPoint } from './front-profile.js?v=2.0.5';
 import { presets, categories, createModel } from './presets.js';
 import {
   checkProject,
   copy,
   round,
   History,
-  movePoint,
   insertPoint,
   removePoint,
   moveRadial,
   save,
   restore,
   bounds,
-} from './project.js';
-import { edit, setPattern } from './edit.js';
-import { label, button, gallery, toolList, panel } from './panels.js?v=2.0.3';
+} from './project.js?v=2.0.5';
+import { changePreset, edit, setPattern } from './edit.js?v=2.0.5';
+import { label, button, gallery, toolList, panel, sliceLabel } from './panels.js?v=2.0.5';
 import { icon, hydrateIcons } from './icons.js?v=2.0.3';
-import { embedded } from './services.js';
-import { menu, help, resetDialog, photo, exportDialog, download, changeDialog } from './dialogs.js?v=2.0.4';
+import { embedded } from './services.js?v=2.0.5';
+import { menu, help, resetDialog, photo, exportDialog, download, changeDialog } from './dialogs.js?v=2.0.5';
 
 const $ = (id) => document.getElementById(id);
 const action = (id) => document.querySelector('[data-act="' + id + '"]');
@@ -64,7 +64,12 @@ function selected() {
   return ui.view === 'front' ? ui.front : ui.view === 'top' ? ui.top : -1;
 }
 function refresh() {
-  viewport.update(model, mesh, { ...ui, selected: selected() });
+  const showSlice =
+    ui.view === 'top' &&
+    (ui.slice !== 1 ||
+      model.section.mode !== 'all' ||
+      !!$('inspector').querySelector('details[open] .slice-value'));
+  viewport.update(model, mesh, { ...ui, selected: selected(), showSlice });
   $('size').textContent = [d.width, d.depth, d.height].map((n) => +n.toFixed(1)).join(' × ') + ' mm';
   $('size').hidden = ui.view !== 'perspective';
   $('guide').textContent =
@@ -74,6 +79,9 @@ function refresh() {
   action('undo').disabled = !history.past.length;
   action('redo').disabled = !history.future.length;
   action('cut').hidden = ui.view === 'perspective';
+  action('symmetry').hidden =
+    ui.view !== 'top' || !mobile.matches || landscape.matches || !$('right').classList.contains('closed');
+  action('symmetry').setAttribute('aria-pressed', model.section.symmetry);
   action('compare').hidden = ui.view !== 'perspective';
   for (const id of ['grid', 'compare', 'cut']) action(id).setAttribute('aria-pressed', ui[id]);
 }
@@ -94,8 +102,9 @@ function inspector(keep = true) {
       if (rect.height && rect.bottom > box.top && rect.top < box.bottom) visible.push([field.id, rect.top]);
     }
   }
-  updateControls(container, panel(model, d, ui), keep);
-  changes = changesFor(model, d);
+  const edge = frontOutline(mesh, ui.cut);
+  updateControls(container, panel(model, d, ui, edge), keep);
+  changes = changesFor(model, d, edge);
   showEdits(changes, ui, model.section);
   container.querySelectorAll('input[type=range]').forEach(fillSlider);
   for (const [id, top] of visible) {
@@ -146,6 +155,10 @@ function apply(next, quality = 'preview', visualOnly = false) {
     }
   }
   const output = visualOnly ? mesh : buildMesh(safe, quality);
+  if (model && model.preset !== safe.preset) {
+    ui.category = categories.indexOf(presets.find((p) => p.id === safe.preset).category);
+    ui.front = ui.view === 'front' ? Math.floor(safe.profile.length / 2) : -1;
+  }
   model = safe;
   mesh = output;
   d = bounds(mesh);
@@ -199,14 +212,9 @@ function undo(redo) {
   finish();
   const previous = history.step(model, redo);
   if (previous === model) return;
-  const changed = previous.preset !== model.preset;
   apply(previous);
-  if (changed) {
-    resetUI();
-    viewport.fit(true);
-  }
   autosave();
-  render(!changed);
+  render();
 }
 function switchView(view, tool = toolForView[view], full = false) {
   finish();
@@ -231,7 +239,7 @@ function select(index) {
 }
 function drag(index, values) {
   const next = copy(model);
-  if (ui.view === 'front') movePoint(next, index, values);
+  if (ui.view === 'front') moveFrontPoint(next, index, values, ui.cut, mesh);
   else moveRadial(next.section, index, values.radius);
   try {
     apply(next, 'draft');
@@ -239,9 +247,8 @@ function drag(index, values) {
     const p = model.profile[index];
     const changes =
       ui.view === 'front'
-        ? { r: p.r, z: p.z }
+        ? { r: frontOutline(mesh, ui.cut).at(p.z + model.footH), z: p.z }
         : {
-            radial: model.section.points[index].radius * 100,
             radialMM: radialPosition(model, index, ui.slice).value,
           };
     for (const [key, value] of Object.entries(changes)) {
@@ -282,7 +289,7 @@ function handle(id) {
       render(false);
       break;
     case 'preset':
-      commit(() => createModel(v), { openProject: true });
+      if (v !== model.preset) commit((m) => changePreset(m, v));
       break;
     case 'select':
       select(i);
@@ -329,8 +336,12 @@ function handle(id) {
       ui.grid = !ui.grid;
       refresh();
       break;
+    case 'symmetry':
+      commit((m) => edit(m, 'symmetry', !m.section.symmetry, ui));
+      break;
     case 'cut':
       ui.cut = !ui.cut;
+      if (ui.view === 'front') inspector();
       refresh();
       break;
     case 'compare':
@@ -415,6 +426,7 @@ function onInput(el, final) {
   const value = el.type === 'checkbox' ? el.checked : el.type === 'color' ? el.value : el.valueAsNumber;
   if (key === 'slice') {
     if (Number.isFinite(value)) ui.slice = Math.max(0, Math.min(1, value / 100));
+    $('inspector').querySelector('.slice-value').value = sliceLabel(model, ui.slice);
     refresh();
   } else {
     if (el.type === 'number' && (!Number.isFinite(value) || !el.validity.valid)) {
@@ -423,7 +435,7 @@ function onInput(el, final) {
       return;
     }
     if (el.type === 'number' || el.type === 'checkbox') {
-      commit((m) => edit(m, key, value, ui, d));
+      commit((m) => edit(m, key, value, ui, d, mesh));
       return;
     }
     begin();
@@ -458,6 +470,13 @@ function bind() {
     const b = e.target.closest('button[data-act]');
     if (b && !b.disabled) handle(b.dataset.act);
   });
+  $('inspector').addEventListener(
+    'toggle',
+    (e) => {
+      if (e.target.querySelector('.slice-value')) refresh();
+    },
+    true
+  );
   bindControlInputs($('inspector'), onInput, finish, (el) => {
     if (el.dataset.key === 'slice') ui.slice = el.valueAsNumber / 100;
     else if (before) {
@@ -528,8 +547,11 @@ function bind() {
   mobile.addEventListener('change', () => {
     sheet.resetSize();
     $('right').classList.remove('closed');
-    if (!mobile.matches && ui.tool === 'presets') ui.tool = 'dimensions';
-    render(false);
+    const leavingGallery = !mobile.matches && ui.tool === 'presets';
+    if (leavingGallery) ui.tool = 'dimensions';
+    // A phone or tablet can cross this breakpoint while rotating. Keep
+    // the user's expanded controls, including the active slice, in place.
+    render(!leavingGallery);
   });
   landscape.addEventListener('change', () => {
     sheet.resetSize();

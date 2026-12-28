@@ -24,6 +24,7 @@ const ceramic = () =>
       bodyR: { value: 36 },
       facing: { value: new THREE.Vector3() },
       diagram: { value: 0 },
+      sliceZ: { value: -1 },
       inspection: { value: false },
     },
     vertexShader: `
@@ -40,7 +41,7 @@ const ceramic = () =>
   `,
     fragmentShader: `
     uniform vec3 tint, facing;
-    uniform float bodyH, bodyR, diagram;
+    uniform float bodyH, bodyR, diagram, sliceZ;
     uniform bool inspection;
     varying float inside;
     varying vec3 localP, worldP, worldN;
@@ -80,6 +81,14 @@ const ceramic = () =>
         if(faceNormal.z < -.70710678 && localP.z > .001) {
           rgb=vec3(.94,.417,.15) * (.74+.26*upLight+.17*key);
         }
+      }
+      // Only the top editor's secondary camera uses this height. The stripe
+      // follows the actual surface and respects the depth of occluding walls.
+      if (sliceZ >= 0.) {
+        float px = max(.0001, fwidth(localP.z));
+        float d = abs(localP.z - sliceZ) / px;
+        rgb = mix(rgb, vec3(1.,.92,.77), 1.-smoothstep(1.65,2.6,d));
+        rgb = mix(rgb, vec3(.77,.28,.09), 1.-smoothstep(.6,1.6,d));
       }
       gl_FragColor = vec4(mix(rgb, vec3(.937,.933,.914), diagram),1.);
     }
@@ -237,7 +246,7 @@ export class Stage {
     this.drawScene(camera, rig, grid, compare, inspection);
   }
 
-  drawInset(camera, rig, box, viewWidth, viewHeight) {
+  drawInset(camera, rig, box, viewWidth, viewHeight, sliceZ = -1) {
     const { renderer } = this;
     const { width, height } = renderer.domElement;
     // WebKit's drawing buffer may be square even for a tall, narrow display.
@@ -254,8 +263,10 @@ export class Stage {
       renderer.setViewport(x, y, w, Math.max(1, h - Math.round(box.header * sy)));
       renderer.setClearColor(MINI_BG);
       bg.set(MINI_BG).convertLinearToSRGB();
+      this.clay.material.uniforms.sliceZ.value = sliceZ;
       this.drawScene(camera, rig, false, false, false);
     } finally {
+      this.clay.material.uniforms.sliceZ.value = -1;
       renderer.setScissorTest(false);
       renderer.setScissor(0, 0, width, height);
       renderer.setViewport(0, 0, width, height);

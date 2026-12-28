@@ -1,6 +1,6 @@
 // All coordinates stay in mm until the legacy order form boundary.
 import { presets, categories } from './presets.js';
-import { round } from './project.js';
+import { round } from './project.js?v=2.0.5';
 
 export const embedded =
   window.parent !== window && new URLSearchParams(location.search).get('embed') === '1';
