@@ -1,8 +1,8 @@
-import { CameraRig } from './view-camera.js?v=2.0.1';
-import { drawEditor } from './view-editor.js?v=2.0.1';
+import { CameraRig } from './view-camera.js?v=2.0.3';
+import { drawEditor } from './view-editor.js?v=2.0.3';
 import { Interaction } from './view-input.js?v=2.0.1';
-import { Stage } from './view-stage.js?v=2.0.1';
-import { MiniPreview } from './view-mini.js';
+import { Stage } from './view-stage.js?v=2.0.3';
+import { MiniPreview } from './view-mini.js?v=2.0.3';
 
 /** Public adapter. The renderer never mutates a project, mesh, or history. */
 export class Viewport {
@@ -61,9 +61,24 @@ export class Viewport {
     this.invalidate();
   }
 
-  fit() {
-    this.rig.reset();
+  fit(all = false) {
+    this.rig.reset(all);
+    if (all) this.mini?.rig.reset();
     this.invalidate();
+  }
+
+  center() {
+    this.input.cancel();
+    this.rig.center(this.model, this.options.slice);
+    this.mini?.rig.reset();
+    this.invalidate();
+  }
+
+  // Keep both backing stores stable while the sheet tracks a finger. The
+  // cameras still use the live layout, with one full-resolution resize at rest.
+  setResizing(active) {
+    this.resizing = active;
+    if (!active) this.invalidate();
   }
 
   zoom(factor) {
@@ -106,10 +121,12 @@ export class Viewport {
       inset
     );
     const renderRatio = Math.min(dpr, stage.budget.ratio, Math.sqrt(stage.budget.pixels / (w * h)));
-    stage.draw(camera, rig, renderRatio, options.grid, compare, options.inspection);
-    if (overlay.width !== Math.round(w * dpr)) overlay.width = Math.round(w * dpr);
-    if (overlay.height !== Math.round(h * dpr)) overlay.height = Math.round(h * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    stage.draw(camera, rig, renderRatio, options.grid, compare, options.inspection, this.resizing);
+    if (!this.resizing) {
+      if (overlay.width !== Math.round(w * dpr)) overlay.width = Math.round(w * dpr);
+      if (overlay.height !== Math.round(h * dpr)) overlay.height = Math.round(h * dpr);
+    }
+    ctx.setTransform(overlay.width / w, 0, 0, overlay.height / h, 0, 0);
     ctx.clearRect(0, 0, w, h);
     this.handles =
       rig.view === 'perspective' ? [] : drawEditor(ctx, rig, model, options, this.input.dragging, mesh);

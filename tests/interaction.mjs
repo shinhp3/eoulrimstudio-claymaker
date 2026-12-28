@@ -114,6 +114,8 @@ try {
         .map((el) => el.id || el.tagName);
     });
     assert.deepEqual(issues, [], width + '×' + height + ' overflow');
+    for (const action of ['json', 'changes', 'reset'])
+      assert.ok(await act(action).isVisible(), action + ' ' + width);
     for (const view of ['front', 'top']) {
       await click('view:' + view);
       await tick();
@@ -141,6 +143,13 @@ try {
     if (width === 375) {
       await click('view:front');
       const grip = p.locator('.grip');
+      const box = await p.locator('#inspector').boundingBox();
+      const sheetHeight = (await p.locator('#right').boundingBox()).height;
+      await p.mouse.move(box.x + 8, box.y + box.height * 0.55);
+      await p.mouse.wheel(0, 110);
+      await p.waitForFunction(() => document.getElementById('inspector').scrollTop > 10);
+      assert.equal((await p.locator('#right').boundingBox()).height, sheetHeight);
+      await p.locator('#inspector').evaluate((el) => (el.scrollTop = 0));
       const swipe = async (dy) => {
         const { x, y, width } = await grip.boundingBox();
         await p.mouse.move(x + width / 2, y + 10);
@@ -149,10 +158,13 @@ try {
         await p.mouse.up();
         await tick();
       };
+      const heightOfPanel = async () => (await p.locator('#right').boundingBox()).height;
+      const start = await heightOfPanel();
       await swipe(-60);
-      assert.ok(await p.locator('#right').evaluate((el) => el.classList.contains('tall')));
-      await swipe(60);
-      await swipe(60);
+      assert.ok(Math.abs((await heightOfPanel()) - start - 60) < 2);
+      await swipe(35);
+      assert.ok(Math.abs((await heightOfPanel()) - start - 25) < 2);
+      await swipe(start);
       assert.equal(await p.locator('#right').isVisible(), false);
       await click('tool:profile');
       assert.ok(await num('r').isVisible());

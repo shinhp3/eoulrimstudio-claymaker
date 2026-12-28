@@ -227,11 +227,11 @@ export class Stage {
     mat.bodyR.value = this.bounds.radius;
   }
 
-  draw(camera, rig, dpr, grid, compare, inspection = false) {
+  draw(camera, rig, dpr, grid, compare, inspection = false, resizing = false) {
     const { renderer } = this;
     const width = this.bufferSize || Math.round(rig.w * dpr);
     const heightPx = this.bufferSize || Math.round(rig.h * dpr);
-    if (renderer.domElement.width !== width || renderer.domElement.height !== heightPx) {
+    if (!resizing && (renderer.domElement.width !== width || renderer.domElement.height !== heightPx)) {
       renderer.setSize(width, heightPx, false);
     }
     this.drawScene(camera, rig, grid, compare, inspection);

@@ -57,3 +57,83 @@ export function updateNavigation(parent, html) {
   markup.set(parent, html);
   parent.innerHTML = html;
 }
+
+// A touch beginning on a native range can emit input before the browser
+// decides to scroll. Defer that value until a tap or horizontal movement.
+// Let the browser handle the entire vertical gesture, including momentum.
+export function bindControlInputs(root, update, finish, rollback) {
+  let press = null;
+  let settled = null;
+  root.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary) return;
+    settled = null;
+    if (e.pointerType !== 'touch' || e.target.type !== 'range') return;
+    press = {
+      id: e.pointerId,
+      el: e.target,
+      original: e.target.value,
+      pending: null,
+      x: e.clientX,
+      y: e.clientY,
+      direction: null,
+      edited: false,
+    };
+  });
+  root.addEventListener('pointermove', (e) => {
+    if (press?.id !== e.pointerId || press.direction) return;
+    const dx = Math.abs(e.clientX - press.x),
+      dy = Math.abs(e.clientY - press.y);
+    if (Math.max(dx, dy) < 6) return;
+    press.direction = dx > dy ? 'edit' : 'scroll';
+    if (press.direction === 'edit' && press.pending !== null) {
+      press.el.value = press.pending;
+      press.edited = true;
+      update(press.el, false);
+    }
+  });
+  root.addEventListener('input', (e) => {
+    const el = e.target;
+    if (el.type !== 'range' && el.type !== 'color') return;
+    settled = null;
+    if (press?.el === el) {
+      if (press.direction !== 'edit') {
+        press.pending = el.value;
+        el.value = press.original;
+        return;
+      }
+      press.edited = true;
+    }
+    update(el, false);
+  });
+  function end(cancelled) {
+    const state = press;
+    press = null;
+    const { el, direction, original, pending, edited } = state;
+    settled = el;
+    if (cancelled || direction === 'scroll') {
+      el.value = original;
+      if (edited) rollback(el);
+    } else if (edited) update(el, true);
+    else if (pending !== null && pending !== original) {
+      el.value = pending;
+      update(el, true);
+    }
+  }
+  root.addEventListener('pointerup', (e) => {
+    if (press?.id === e.pointerId) end(false);
+  });
+  root.addEventListener('pointercancel', (e) => {
+    if (press?.id === e.pointerId) end(true);
+    else if (!press) finish();
+  });
+  window.addEventListener('blur', () => {
+    if (press) end(true);
+  });
+  root.addEventListener('change', (e) => {
+    // Chrome can send a trailing change even after a cancelled pointer.
+    if (e.target !== settled && e.target !== press?.el) update(e.target, true);
+  });
+  root.addEventListener('focusout', (e) => {
+    if (e.target.type === 'range' && e.target !== press?.el) finish();
+  });
+}

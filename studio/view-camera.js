@@ -1,11 +1,12 @@
 import * as THREE from './vendor/three.module.js';
+import { sectionAngle } from './geo-curves.js';
 
 const clamp = THREE.MathUtils.clamp;
 const fov = 27;
 const radians = Math.PI / 180;
 
 function newPose() {
-  return { x: 0, y: 0, zoom: 1, yaw: 0.53, pitch: null };
+  return { x: 0, y: 0, zoom: 1, yaw: 0.53, pitch: null, bearing: 0 };
 }
 
 /** Camera and editor share one screen transform. Distances are in mm, UI in CSS px. */
@@ -24,6 +25,16 @@ export class CameraRig {
     if (all) {
       for (const name of Object.keys(this.poses)) this.poses[name] = newPose();
     } else this.poses[this.view] = newPose();
+  }
+
+  // The explicit center command is distinct from the oblique opening shot.
+  // Align the local zero ray at the selected height with screen +X once.
+  // Subsequent pattern edits remain visible and all radii stay in world space.
+  center(model, slice = 1) {
+    this.reset();
+    const p = this.pose;
+    p.yaw = p.pitch = 0;
+    if (this.view === 'top') p.bearing = sectionAngle(model.section, 0, slice);
   }
 
   leaveDetail() {
@@ -174,7 +185,8 @@ export class CameraRig {
       camera.near = 0.1;
       camera.far = 8 * body;
       camera.position.set(0, front ? -body * 3 : 0, front ? this.midZ : body * 3);
-      camera.up.set(0, front ? 0 : 1, front ? 1 : 0);
+      if (front) camera.up.set(0, 0, 1);
+      else camera.up.set(-Math.sin(p.bearing * radians), Math.cos(p.bearing * radians), 0);
       camera.lookAt(0, 0, this.midZ);
     }
     camera.setViewOffset(w, h, -p.x, -p.y - cy, w, h);

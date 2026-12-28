@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#faf9f6">
   <title>Clay Studio 2.0 · EOUL,RIM STUDIO</title>
   <link rel="icon" href="assets/claystudio_logo.svg">
-  <link rel="stylesheet" href="studio/studio.css?v=2.0.1">
+  <link rel="stylesheet" href="studio/studio.css?v=2.0.3">
   <script defer src="js/order/config.js"></script>
   <script defer src="js/order/imageUpload.js"></script>
-  <script type="module" src="studio/app.js?v=2.0.1"></script>
+  <script type="module" src="studio/app.js?v=2.0.3"></script>
 </head>
 <body>
   <header id="topbar">
@@ -25,6 +25,7 @@
       <button data-act="redo" title="다시 실행 (Ctrl+Shift+Z)" disabled><i data-i="redo"></i></button>
       <span class="line"></span>
       <button data-act="capture" title="이미지 캡처"><i data-i="camera"></i></button>
+      <button class="quick-save" data-act="json" title="프로젝트 저장 (.clay.json)" aria-keyshortcuts="Control+s Meta+s"><i data-i="disk"></i>저장</button>
       <button data-act="project" class="mobile" title="프로젝트 메뉴"><i data-i="more"></i></button>
       <button data-act="cancel" hidden>취소</button>
       <button data-act="quote" class="outline desktop">제작 문의</button>
@@ -37,7 +38,7 @@
       <div id="tools"></div>
       <div class="side-foot">
         <button data-act="help"><i data-i="help"></i>사용 방법</button>
-        <button data-act="reset"><i data-i="reset"></i>초기화</button>
+        <button data-act="reset"><i data-i="reset"></i>모델 초기화</button>
       </div>
     </aside>
     <section id="stage" aria-label="모델링 작업 공간">
@@ -51,7 +52,7 @@
       <div id="zoom" class="floating">
         <button data-act="in" title="확대"><i data-i="plus"></i></button>
         <button data-act="out" title="축소"><i data-i="minus"></i></button>
-        <button data-act="fit" title="전체 보기"><i data-i="fit"></i></button>
+        <button data-act="fit" title="보기 각도 0°로 복원 및 중앙 맞춤"><i data-i="fit"></i></button>
       </div>
       <div id="guide"></div>
       <div id="size"></div>
@@ -59,7 +60,11 @@
       <div id="loading">Clay Studio를 준비하고 있습니다.</div>
     </section>
     <aside id="right">
-      <button class="mobile grip" data-act="expand" aria-label="편집창 크기 변경"></button>
+      <div class="mobile sheet-bar">
+        <button class="changes" data-act="changes" aria-haspopup="dialog"><span>수정 내역</span><i data-i="next"></i></button>
+        <button class="grip" data-act="expand" aria-controls="inspector" aria-label="편집창 크기 변경"></button>
+        <button class="model-reset" data-act="reset" aria-haspopup="dialog"><i data-i="reset"></i>모델 초기화</button>
+      </div>
       <div id="inspector"></div>
     </aside>
     <nav class="mobile" id="mobileTools" aria-label="편집 도구"></nav>

@@ -92,6 +92,16 @@ function dimensions(ctx, rig, left, right, top, bottom, note) {
   const dy = bottom - top;
   const x = left - Math.min(34, w * 0.08);
   const y = bottom + Math.min(30, h * 0.063);
+  // On a raised phone sheet there isn't room for three independent labels.
+  // The empty space between the two floating tools is offset to the right.
+  const compact = rig.view === 'top' && dy <= 70;
+  const pair = () => Number((dx / scale).toFixed(1)) + ' × ' + mm(dy / scale);
+  if (rig.view === 'top' && h < 275) {
+    const center = w / 2 + (w <= 440 ? 43 : 0);
+    label(ctx, center, h - 39, pair());
+    label(ctx, center, h - 17, note, accent);
+    return;
+  }
   const dim = '#756f6385';
   line(
     ctx,
@@ -119,6 +129,11 @@ function dimensions(ctx, rig, left, right, top, bottom, note) {
   );
   // Keep the slice height readable below the view switcher on short phones.
   const low = note && top < (w < 520 ? 95 : 108);
+  if (compact) {
+    label(ctx, (left + right) / 2, bottom + 23, pair());
+    label(ctx, (left + right) / 2, top - 25, note, accent);
+    return;
+  }
   const widthText = mm(dx / scale);
   label(ctx, (left + right) / 2, y, low ? widthText + '  ·  ' + note : widthText);
   if (dy > 70) label(ctx, x, (top + bottom) / 2, mm(dy / scale), ink, undefined, true);
@@ -233,6 +248,7 @@ function rimDetail(ctx, rig, model, selected) {
 function horizontalSection(ctx, rig, model, slice, mesh) {
   const { profile, section } = model;
   const { x, y, scale } = rig;
+  const bearing = rig.pose.bearing;
   const z = slice * profile.at(-1).z;
   const base = radiusAt(profile, z) * scale;
   let left = x,
@@ -241,7 +257,7 @@ function horizontalSection(ctx, rig, model, slice, mesh) {
     bottom = y;
   const outline = [];
   for (let a = 0; a < 360; a += 0.5) {
-    const radius = base * sectionRadius(section, a, slice);
+    const radius = base * sectionRadius(section, a + bearing, slice);
     const px = x + radius * Math.cos((a * tau) / 360);
     const py = y - radius * Math.sin((a * tau) / 360);
     left = Math.min(left, px);
@@ -250,13 +266,23 @@ function horizontalSection(ctx, rig, model, slice, mesh) {
     bottom = Math.max(bottom, py);
     outline.push([px, py]);
   }
-  if (mesh) cutSurface(ctx, rig, horizontalCut(mesh, z + model.footH));
+  if (mesh) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate((bearing * tau) / 360);
+    ctx.translate(-x, -y);
+    cutSurface(ctx, rig, horizontalCut(mesh, z + model.footH));
+    ctx.restore();
+  }
   line(ctx, outline, accent, 2.1, false, mesh ? '#a8583800' : '#a8583814');
-  dimensions(ctx, rig, left, right, top, bottom, '높이 ' + mm(z + model.footH));
+  const axis = bearing && rig.h >= 340 && top > 109 ? '축 맞춤 · ' : '';
+  dimensions(ctx, rig, left, right, top, bottom, axis + '높이 ' + mm(z + model.footH));
   return section.points.map(({ angle, radius }) => {
     const a = sectionAngle(section, angle, slice);
-    const ux = Math.cos((a * tau) / 360),
-      uy = -Math.sin((a * tau) / 360);
+    // The drag follows the on-screen ray. Keep the actual angle for the
+    // radialMetric lookup so an axis reset never edits the wrong radius.
+    const ux = Math.cos(((a - bearing) * tau) / 360),
+      uy = -Math.sin(((a - bearing) * tau) / 360);
     const r = base * sectionRadius(section, a, slice);
     const handle = { x: x + r * ux, y: y + r * uy, ux, uy, radius, angle: a };
     line(

@@ -214,6 +214,18 @@ summary .icon {
   background: var(--line);
   margin: 0 8px;
 }
+.bar-actions button.quick-save {
+  padding: 0 11px;
+  gap: 5px;
+  color: #894326;
+  background: var(--tint);
+  font-size: 13px;
+  font-weight: 650;
+}
+.quick-save .icon {
+  width: 17px;
+  height: 17px;
+}
 .bar-actions .outline,
 .bar-actions .dark {
   padding: 0 16px;
@@ -315,6 +327,78 @@ aside {
 }
 #tools h2 {
   margin-bottom: 11px;
+}
+button.changes,
+button.model-reset {
+  gap: 5px;
+  min-height: 32px;
+  padding-inline: 5px;
+  font-size: 12px;
+  font-weight: 560;
+  color: #6c675f;
+}
+button.changes {
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.changes .icon {
+  width: 14px;
+  height: 14px;
+}
+.model-reset .icon {
+  width: 16px;
+  height: 16px;
+}
+.changes[data-active] {
+  color: #974620;
+  font-weight: 680;
+}
+.changes[data-active]::before,
+.field[data-edited] label::before,
+summary[data-edited]::before,
+.material h2[data-edited]::before,
+.step b[data-edited]::before,
+.check[data-edited]::before,
+.pair[data-edited]::before,
+[data-modified]::after,
+button[data-edited]::after {
+  content: '';
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  background: var(--accent);
+  border-radius: 100%;
+  margin-right: 6px;
+  vertical-align: 2px;
+}
+[data-modified],
+button[data-edited] {
+  position: relative;
+}
+[data-modified]::after,
+button[data-edited]::after {
+  position: absolute;
+  margin: 0;
+  top: 6px;
+  right: 6px;
+}
+button[data-edited]::after {
+  width: 5px;
+  height: 5px;
+  background: #ffbf91;
+}
+#mobileTools [data-modified]::after {
+  top: 5px;
+  right: calc(50% - 20px);
+}
+#tools [data-modified]::after {
+  top: calc(50% - 3px);
+  right: 36px;
+}
+summary[data-edited] .icon,
+.material h2[data-edited] .tone {
+  margin-left: auto;
 }
 .row {
   width: 100%;
@@ -534,6 +618,7 @@ aside {
   text-align: center;
 }
 .field {
+  container-type: inline-size;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 5px;
@@ -543,6 +628,42 @@ aside {
 .field label {
   color: #56554f;
   font-weight: 550;
+}
+.field[data-edited] label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.field[data-edited='changed'] label {
+  color: #934420;
+  font-weight: 650;
+}
+.field[data-edited='changed'] .value:not(:focus-within) {
+  background: #f6ece3;
+  color: #873e1f;
+}
+.field[data-edited='linked'] label::before {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px #a77b63;
+}
+.field label[data-prior]::after {
+  content: attr(data-prior);
+  margin-left: 8px;
+  font-size: 11px;
+  font-weight: 450;
+  color: #797369;
+  letter-spacing: -0.02em;
+}
+@container (max-width: 318px) {
+  .field label[data-prior] {
+    line-height: 1.25;
+  }
+  .field label[data-prior]::after {
+    display: block;
+    margin: 2px 0 0 12px;
+  }
 }
 .value {
   background: var(--fill);
@@ -762,6 +883,63 @@ dialog p {
 dialog .row {
   margin-top: 1px;
 }
+.diff-head,
+#diff-list button {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr) 13px;
+  gap: 5px;
+  padding: 0 3px;
+  text-align: right;
+  align-items: center;
+}
+dialog:has(#diff-list) > h2 {
+  position: sticky;
+  top: -24px;
+  margin-top: -15px;
+  padding-top: 15px;
+  background: var(--paper);
+  z-index: 2;
+}
+.diff-head {
+  position: sticky;
+  top: 29px;
+  z-index: 1;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+  height: 34px;
+  font-size: 12px;
+  color: var(--quiet);
+}
+#diff-list h3 {
+  margin: 17px 0 5px;
+  color: #8b4627;
+}
+#diff-list button {
+  min-height: 44px;
+  width: 100%;
+  font-size: 12.5px;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  border-radius: 0;
+  border-bottom-color: var(--line);
+}
+.diff-head span:first-child,
+#diff-list span:first-child {
+  text-align: left;
+}
+#diff-list span:nth-child(2) {
+  font-weight: 450;
+  color: #706b65;
+}
+#diff-list span:nth-child(3) {
+  font-weight: 680;
+}
+#diff-list .icon {
+  width: 13px;
+  color: var(--quiet);
+}
 dialog img {
   width: 100%;
   max-height: 43vh;
@@ -917,6 +1095,11 @@ dialog .actions {
   .bar-actions button[title] {
     min-width: 40px;
   }
+  .bar-actions button.quick-save {
+    padding-inline: 9px;
+    min-height: 36px;
+    margin-inline: 4px;
+  }
   .bar-actions .embed {
     display: flex !important;
     padding: 0 8px;
@@ -986,42 +1169,67 @@ dialog .actions {
     border-top: 1px solid var(--line);
     min-height: 0;
     overflow: hidden;
-    height: min(32dvh, 280px);
+    height: var(--sheet-height, min(32dvh, 280px));
+    max-height: max(92px, calc(100dvh - 312px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
     padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
-  }
-  #right.tall {
-    height: min(49dvh, 510px);
-  }
-  #right.fold {
-    height: 24px;
   }
   #right.closed {
     display: none;
   }
+  .sheet-bar {
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    height: 44px;
+    padding: 0 11px;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .sheet-bar button:not(.grip) {
+    min-width: 88px;
+    min-height: 40px;
+  }
+  .sheet-bar .changes {
+    justify-content: flex-start;
+    padding-left: 8px;
+  }
+  .sheet-bar .model-reset {
+    justify-content: flex-end;
+  }
   .grip {
-    width: 100%;
+    flex: 1;
+    align-self: stretch;
+    cursor: ns-resize;
     touch-action: none;
-    min-height: 24px;
+    min-height: 0;
     border: 0;
     padding: 0;
   }
   .grip:after {
     content: '';
-    width: 40px;
-    height: 4px;
-    background: #cecac2;
+    width: 48px;
+    max-width: 75%;
+    height: 5px;
+    background: #bbb5ab;
     border-radius: 5px;
   }
+  .grip:active:after {
+    background: var(--accent);
+  }
   #inspector {
-    overflow: auto;
-    overscroll-behavior: contain;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    overflow-anchor: none;
+    touch-action: pan-y;
     scrollbar-width: thin;
     min-height: 0;
+    padding-bottom: 1px;
   }
   #inspector section {
     max-width: 600px;
     margin: auto;
-    padding: 0 19px 16px;
+    padding: 5px 19px 16px;
   }
   #inspector section + section {
     padding-top: 16px;
@@ -1128,6 +1336,10 @@ dialog .actions {
   .bar-actions button[title] {
     min-width: 36px;
   }
+  body.embedded .brand {
+    font-size: 0;
+    gap: 0;
+  }
 }
 @media (max-width: 362px) {
   #size {
@@ -1140,6 +1352,13 @@ dialog .actions {
   }
   .bar-actions button[title] {
     min-width: 33px;
+  }
+  .bar-actions button.quick-save {
+    margin-inline: 1px;
+    padding-inline: 7px;
+  }
+  .quick-save .icon {
+    display: none;
   }
   .categories,
   .tiles {
@@ -1161,19 +1380,23 @@ dialog .actions {
     grid-row: 1/3;
     grid-column: 1;
   }
-  #right,
-  #right.tall,
-  #right.fold {
+  #right {
     height: auto;
+    max-height: none;
     border-left: 1px solid var(--line);
     border-top: none;
-    padding-top: 10px;
+    padding-top: 0;
+    padding-left: 0;
   }
   #right.closed {
     display: flex;
   }
   #mobileTools {
     grid-column: 2;
+  }
+  .sheet-bar {
+    height: 40px;
+    padding: 0 9px;
   }
   .grip,
   #size {
@@ -1215,7 +1438,10 @@ dialog .actions {
 @media (max-width: 900px) and (min-height: 551px) {
   #right.picking {
     height: auto;
-    max-height: 35dvh;
+    max-height: min(
+      var(--preset-height, 35dvh),
+      calc(100dvh - 312px - env(safe-area-inset-top) - env(safe-area-inset-bottom))
+    );
   }
   #right.picking .gallery {
     padding-bottom: 16px;

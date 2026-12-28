@@ -1,8 +1,9 @@
-import { icon } from './icons.js';
-import { button } from './panels.js';
+import { icon } from './icons.js?v=2.0.3';
+import { button, label, colorName } from './panels.js?v=2.0.3';
+import { presets } from './presets.js';
 import { round } from './project.js';
 import { inquiry, embedded, sendToOrder } from './services.js';
-import { Viewport } from './viewport.js?v=2.0.1';
+import { Viewport } from './viewport.js?v=2.0.3';
 
 const $ = (id) => document.getElementById(id);
 const dlg = $('dialog');
@@ -78,10 +79,38 @@ export function menu(m) {
   );
   $('rename').value = m.name;
 }
+export function changeDialog(rows, preset) {
+  const recipe = presets.find((p) => p.id === preset).name;
+  const body = rows.length
+    ? `<p>${recipe} 기본값과 비교한 결과입니다. 항목을 누르면 해당 설정으로 이동합니다.</p>
+       <div class="diff-head"><span>항목</span><span>기본값</span><span>현재</span></div>`
+    : `<p>${recipe} 기본값에서 변경된 항목이 없습니다.</p>`;
+  dialog('수정 내역 · ' + rows.length + '개', body + '<div id="diff-list"></div>');
+  const list = $('diff-list');
+  for (const tool of ['profile', 'section', 'dimensions']) {
+    if (!rows.some((row) => row.tool === tool)) continue;
+    const heading = document.createElement('h3');
+    heading.textContent = label[tool];
+    list.append(heading);
+    rows.forEach((row, i) => {
+      if (row.tool !== tool) return;
+      const link = document.createElement('button');
+      link.dataset.act = 'inspect-change:' + i;
+      const display = (text) => (row.key === 'color' ? (colorName(text) ?? text) : text);
+      for (const text of [row.label, display(row.old), display(row.now)]) {
+        const span = document.createElement('span');
+        span.textContent = text;
+        link.append(span);
+      }
+      link.insertAdjacentHTML('beforeend', icon('next'));
+      list.append(link);
+    });
+  }
+}
 export function resetDialog() {
   dialog(
-    '초기화할까요?',
-    `<p>현재 프리셋의 기본 형태와 치수로 돌아갑니다. 실행 취소로 복구할 수 있어요.</p>${actions(cancel, action('confirm-reset', '초기화'))}`
+    '모델을 초기화할까요?',
+    `<p>선택한 프리셋의 처음 형태, 무늬, 치수와 색상으로 돌아갑니다. 프로젝트 이름은 유지됩니다. 실행 취소로 복구할 수 있어요.</p>${actions(cancel, action('confirm-reset', '모델 초기화'))}`
   );
 }
 export function help() {
@@ -94,7 +123,10 @@ export function help() {
     <h3>04　3D로 확인하기</h3><p>정면과 윗면의 왼쪽 위에 작은 3D 미리보기가 보입니다. 기물을 끌면 미리보기만 회전하고 가볍게 누르면 원래 각도로 돌아옵니다. 제목을 눌러 접거나 펼치세요.</p>
     <p>큰 3D 화면에서는 한 손가락으로 회전하고 두 손가락으로 확대하거나 이동하세요. PC에서는 휠로 확대하고 Shift를 누른 채 드래그해 이동합니다. 종이컵은 지름 72 mm, 높이 73 mm입니다.</p>
     <h3>05　출력 준비</h3><p>치수 설정에서 완성 크기를 입력하세요. 내보내기에서 메시를 검사하고 STL을 저장합니다. 원형 제작에만 직접 확인한 선형 수축률을 적용하세요.</p>
-    <p>모바일에서는 손잡이를 위아래로 밀어 편집창을 넓히거나 접습니다. 3D 보기를 누르면 기물을 크게 볼 수 있어요. Ctrl/⌘ + Z로 실행 취소, Shift와 함께 누르면 다시 실행합니다.</p>`
+    <h3>06　화면 맞춤과 모델 초기화</h3><p>오른쪽 아래 조준점을 누르면 현재 화면의 위치와 배율이 돌아옵니다. 3D에서는 좌우·상하 각도를 0°로 맞추고, 윗면에서는 현재 높이의 무늬 기준축을 수평으로 맞춰 봅니다. 무늬와 출력 치수는 유지됩니다.</p>
+    <p>모델 초기화는 현재 프리셋의 기본값으로 되돌립니다. 확인 후에도 상단 실행 취소로 복구할 수 있습니다.</p>
+    <h3>07　수정 내역과 저장</h3><p>채운 점은 기본값과 달라진 설정, 빈 점은 함께 바뀐 값입니다. 수정 내역에서 기본값과 현재 값을 비교하고 항목을 눌러 이동하세요. 상단 저장 또는 Ctrl/⌘ + S로 편집 가능한 파일을 받습니다.</p>
+    <p>휴대폰에서는 중앙 손잡이를 위아래로 끌어 편집창 높이를 정하고, 설정 목록 안에서 스크롤하세요. 같은 도구를 다시 누르면 창이 접힙니다.</p>`
   );
 }
 export function photo(m, d, capture, quote) {

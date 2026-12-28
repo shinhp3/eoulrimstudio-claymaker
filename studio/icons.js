@@ -26,6 +26,7 @@ const paths = {
   presets: 'M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7Z',
   check: 'm4 12 5 5L20 6',
   save: 'M6 18a5 5 0 0 1 0-10 7 7 0 0 1 13 2 4 4 0 0 1-1 8M9 15l3 3 5-6',
+  disk: 'M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM7 3v6h9V3M7 21v-8h10v8M13 6v.1',
   trash: 'M4 6h16M9 6V3h6v3m3 0-1 15H7L6 6m4 4v7m4-7v7',
   chat: 'M3 4h18v13H9l-6 4Z',
   palette: 'M12 3C8 9 5 12 5 15a7 7 0 0 0 14 0c0-3-3-6-7-12Z',

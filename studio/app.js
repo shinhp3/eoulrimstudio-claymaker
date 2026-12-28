@@ -1,5 +1,8 @@
-import { Viewport } from './viewport.js?v=2.0.1';
-import { updateControls, updateNavigation } from './controls.js';
+import { Viewport } from './viewport.js?v=2.0.3';
+import { bindSheet } from './sheet.js';
+import { changesFor } from './changes.js';
+import { showEdits, revealEdit } from './change-controls.js';
+import { updateControls, updateNavigation, bindControlInputs } from './controls.js?v=2.0.3';
 import { buildMesh, footLimit, radiusAt } from './geometry.js';
 import { radialPosition } from './geo-curves.js';
 import { presets, categories, createModel } from './presets.js';
@@ -17,10 +20,10 @@ import {
   bounds,
 } from './project.js';
 import { edit, setPattern } from './edit.js';
-import { label, button, gallery, toolList, panel } from './panels.js';
-import { icon, hydrateIcons } from './icons.js';
+import { label, button, gallery, toolList, panel } from './panels.js?v=2.0.3';
+import { icon, hydrateIcons } from './icons.js?v=2.0.3';
 import { embedded } from './services.js';
-import { menu, help, resetDialog, photo, exportDialog, download } from './dialogs.js?v=2.0.1';
+import { menu, help, resetDialog, photo, exportDialog, download, changeDialog } from './dialogs.js?v=2.0.3';
 
 const $ = (id) => document.getElementById(id);
 const action = (id) => document.querySelector('[data-act="' + id + '"]');
@@ -40,7 +43,7 @@ const ui = {
 };
 const toolForView = { perspective: 'dimensions', front: 'profile', top: 'section' };
 const viewForTool = { profile: 'front', section: 'top', dimensions: 'perspective', presets: 'perspective' };
-let model, mesh, d, viewport, before, toastTimer;
+let model, mesh, d, viewport, sheet, before, toastTimer, changes;
 const dlg = $('dialog');
 function notice(message) {
   clearTimeout(toastTimer);
@@ -82,6 +85,8 @@ function inspector(keep = true) {
   const scroller = mobile.matches ? container : $('right');
   const scroll = keep ? scroller.scrollTop : 0;
   updateControls(container, panel(model, d, ui), keep);
+  changes = changesFor(model, d);
+  showEdits(changes, ui, model.section);
   container.querySelectorAll('input[type=range]').forEach(fillSlider);
   scroller.scrollTop = scroll;
 }
@@ -90,7 +95,10 @@ function render(keep = true) {
   $('right').classList.toggle('picking', ui.tool === 'presets');
   document
     .querySelector('.grip')
-    .setAttribute('aria-label', ui.tool === 'presets' ? '프리셋 닫기' : '편집창 크기 변경');
+    .setAttribute(
+      'aria-label',
+      ui.tool === 'presets' ? '끌어서 크기 변경, 눌러서 프리셋 닫기' : '편집창 크기 변경. 끌거나 누르세요.'
+    );
   updateNavigation($('presets'), ready ? '' : gallery(ui.category, model.preset));
   updateNavigation($('tools'), toolList(ui.tool));
   updateNavigation(
@@ -152,7 +160,7 @@ function commit(mutate, { reset = false, visualOnly = false } = {}) {
     if (history.record(prev, model)) autosave();
     if (reset) {
       resetUI();
-      viewport.fit();
+      viewport.fit(true);
     }
     render(!reset);
     return true;
@@ -179,7 +187,7 @@ function undo(redo) {
   apply(previous);
   if (changed) {
     resetUI();
-    viewport.fit();
+    viewport.fit(true);
   }
   autosave();
   render(!changed);
@@ -190,7 +198,7 @@ function switchView(view, tool = toolForView[view], full = false) {
   ui.tool = tool;
   ui.compare = false;
   if (view === 'front' && ui.front < 0) ui.front = Math.floor(model.profile.length / 2);
-  $('right').classList.remove('closed', 'fold', 'tall');
+  $('right').classList.remove('closed');
   if (full && mobile.matches && !landscape.matches) $('right').classList.add('closed');
   render(false);
 }
@@ -251,10 +259,7 @@ function handle(id) {
       switchView(viewForTool[v], v);
       break;
     case 'expand':
-      if (ui.tool === 'presets') {
-        $('right').classList.add('closed');
-        render();
-      } else $('right').classList.toggle('tall');
+      sheet.toggle();
       break;
     case 'category':
       ui.category = i;
@@ -319,7 +324,7 @@ function handle(id) {
       refresh();
       break;
     case 'fit':
-      viewport.fit();
+      viewport.center();
       break;
     case 'in':
       viewport.zoom(1.2);
@@ -338,19 +343,35 @@ function handle(id) {
       $('projectFile').click();
       break;
     case 'json':
+      finish();
       download(
         model.name + '.clay.json',
         new TextEncoder().encode(JSON.stringify(model, null, 2)),
         'application/json'
       );
-      dlg.close();
+      if (dlg.open) dlg.close();
       break;
+    case 'changes':
+      finish();
+      changeDialog(changes.rows, model.preset);
+      break;
+    case 'inspect-change': {
+      const item = changes.rows[i];
+      if (!item) break;
+      dlg.close();
+      const view = viewForTool[item.tool];
+      if (item.index !== null) ui[view] = item.index;
+      switchView(view, item.tool);
+      revealEdit(item);
+      break;
+    }
     case 'reset':
+      finish();
       resetDialog();
       break;
     case 'confirm-reset':
       dlg.close();
-      commit(() => createModel(model.preset), { reset: true });
+      commit(() => ({ ...createModel(model.preset), name: model.name }), { reset: true });
       break;
     case 'help':
       help();
@@ -411,52 +432,24 @@ function boundsAtStart() {
   if (startBounds?.before !== before) startBounds = { before, d };
   return startBounds.d;
 }
-function bindSheet() {
-  const grip = document.querySelector('.grip'),
-    sheet = $('right');
-  let start = null,
-    swiped = false;
-  grip.addEventListener('pointerdown', (e) => {
-    if (!e.isPrimary) return;
-    start = { id: e.pointerId, y: e.clientY };
-    swiped = false;
-    grip.setPointerCapture(e.pointerId);
-  });
-  grip.addEventListener('pointercancel', () => {
-    start = null;
-  });
-  grip.addEventListener('pointerup', (e) => {
-    if (start?.id !== e.pointerId) return;
-    const dy = e.clientY - start.y;
-    start = null;
-    if (Math.abs(dy) < 22) return;
-    swiped = true;
-    if (dy < 0) {
-      if (ui.tool !== 'presets') sheet.classList.add('tall');
-    } else if (sheet.classList.contains('tall')) sheet.classList.remove('tall');
-    else {
-      sheet.classList.add('closed');
-      render();
-    }
-  });
-  grip.addEventListener('click', (e) => {
-    if (swiped && e.detail) e.stopPropagation();
-    swiped = false;
-  });
-}
 function bind() {
-  bindSheet();
+  sheet = bindSheet($('right'), viewport, () => {
+    $('right').classList.add('closed');
+    render();
+  });
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-act]');
     if (b && !b.disabled) handle(b.dataset.act);
   });
-  $('inspector').addEventListener('input', (e) => {
-    if (['range', 'color'].includes(e.target.type)) onInput(e.target, false);
-  });
-  $('inspector').addEventListener('change', (e) => onInput(e.target, true));
-  $('inspector').addEventListener('pointercancel', () => finish());
-  $('inspector').addEventListener('focusout', (e) => {
-    if (e.target.type === 'range') finish();
+  bindControlInputs($('inspector'), onInput, finish, (el) => {
+    if (el.dataset.key === 'slice') ui.slice = el.valueAsNumber / 100;
+    else if (before) {
+      const prior = before;
+      before = null;
+      apply(prior);
+    }
+    inspector();
+    refresh();
   });
   $('projectFile').addEventListener('change', async (e) => {
     const file = e.target.files[0];
@@ -495,6 +488,12 @@ function bind() {
     }
   });
   document.addEventListener('keydown', (e) => {
+    if (!dlg.open && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      if (e.target.matches('input')) e.target.blur();
+      if (!e.repeat) handle('json');
+      return;
+    }
     if (e.target.matches('input,select')) {
       if (e.key === 'Enter') e.target.blur();
       return;
@@ -510,12 +509,14 @@ function bind() {
     else if (e.key === 'Escape') select(-1);
   });
   mobile.addEventListener('change', () => {
-    $('right').classList.remove('closed', 'tall');
+    sheet.resetSize();
+    $('right').classList.remove('closed');
     if (!mobile.matches && ui.tool === 'presets') ui.tool = 'dimensions';
     render(false);
   });
   landscape.addEventListener('change', () => {
-    $('right').classList.remove('closed', 'tall');
+    sheet.resetSize();
+    $('right').classList.remove('closed');
     render();
   });
   window.addEventListener('pagehide', () => {

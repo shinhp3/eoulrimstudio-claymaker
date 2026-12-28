@@ -1,4 +1,4 @@
-import { icon } from './icons.js';
+import { icon } from './icons.js?v=2.0.3';
 import { presets, categories } from './presets.js';
 import { last, round, locks, types, modes } from './project.js';
 import { footLimit } from './geometry.js';
@@ -23,6 +23,7 @@ const colors = [
   ['#c88c71', '테라코타'],
   ['#575654', '먹색'],
 ];
+export const colorName = (hex) => colors.find(([color]) => color === hex.toLowerCase())?.[1];
 const heading = (name, aside = '') => `<h2>${name}${aside}</h2>`;
 const block = (title, body, open = false) =>
   `<details ${open ? 'open' : ''}><summary>${title}${icon('down')}</summary>${body}</details>`;
@@ -77,7 +78,10 @@ export function toolList(active, mobile = false) {
       .map((k) => button('tool:' + k, label[k], k, '', `aria-pressed="${k === active}"`))
       .join('');
   return (
-    heading('편집 도구') +
+    heading(
+      '편집 도구',
+      button('changes', '<span>수정 내역</span>' + icon('next'), '', 'changes', 'aria-haspopup="dialog"')
+    ) +
     tools
       .slice(1, 4)
       .map((k) => button('tool:' + k, label[k] + icon('next'), k, 'row', `aria-pressed="${active === k}"`))
@@ -89,7 +93,7 @@ function detailsPanel(m, d) {
     s = m.section;
   const circular =
     s.kind === 'circle' && s.aspect === 1 && s.scaleY === 1 && s.points.every((p) => p.radius === 1);
-  const tone = colors.find((c) => c[0] === m.color)?.[1] || '직접 선택';
+  const tone = colorName(m.color) || '직접 선택';
   const palette = colors
     .map(([c, n]) =>
       button(

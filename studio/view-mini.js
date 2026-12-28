@@ -1,5 +1,5 @@
-import { CameraRig } from './view-camera.js?v=2.0.1';
-import { icon } from './icons.js';
+import { CameraRig } from './view-camera.js?v=2.0.3';
+import { icon } from './icons.js?v=2.0.3';
 
 // All coordinates are CSS pixels within the one editing viewport. Keep the
 // corner small enough for a short phone, but useful on a wide desktop.

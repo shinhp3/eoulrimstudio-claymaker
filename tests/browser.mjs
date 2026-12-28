@@ -339,7 +339,12 @@ try {
   const box = await canvas.boundingBox();
   const xy = (x, y) => ({ x: box.x + box.width * x, y: box.y + box.height * y });
   const stageImage = () => page.locator('#stage').screenshot({ scale: 'css' });
+  // The initial beauty shot is oblique. Centering explicitly uses 0°/0°.
+  const initialAngle = await stageImage();
+  await tap('fit');
+  await frames();
   const before = await stageImage();
+  assert.ok((await visualChange(initialAngle, before)) > 0.01, 'center must restore the straight-on view');
   await gesture([xy(0.45, 0.45)], [xy(0.62, 0.57)]);
   const rotated = await stageImage();
   assert.ok((await visualChange(before, rotated)) > 0.01, 'rotation did not redraw');
