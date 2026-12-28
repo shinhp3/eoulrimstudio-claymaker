@@ -2,7 +2,7 @@ import { Viewport } from './viewport.js?v=2.0.3';
 import { bindSheet } from './sheet.js';
 import { changesFor } from './changes.js';
 import { showEdits, revealEdit } from './change-controls.js';
-import { updateControls, updateNavigation, bindControlInputs } from './controls.js?v=2.0.3';
+import { updateControls, updateNavigation, bindControlInputs } from './controls.js?v=2.0.4';
 import { buildMesh, footLimit, radiusAt } from './geometry.js';
 import { radialPosition } from './geo-curves.js';
 import { presets, categories, createModel } from './presets.js';
@@ -23,7 +23,7 @@ import { edit, setPattern } from './edit.js';
 import { label, button, gallery, toolList, panel } from './panels.js?v=2.0.3';
 import { icon, hydrateIcons } from './icons.js?v=2.0.3';
 import { embedded } from './services.js';
-import { menu, help, resetDialog, photo, exportDialog, download, changeDialog } from './dialogs.js?v=2.0.3';
+import { menu, help, resetDialog, photo, exportDialog, download, changeDialog } from './dialogs.js?v=2.0.4';
 
 const $ = (id) => document.getElementById(id);
 const action = (id) => document.querySelector('[data-act="' + id + '"]');
@@ -84,10 +84,26 @@ function inspector(keep = true) {
   const container = $('inspector');
   const scroller = mobile.matches ? container : $('right');
   const scroll = keep ? scroller.scrollTop : 0;
+  // Pattern-specific fields can disappear on reset and reappear on undo.
+  // Keep the first surviving visible input in the same place when possible.
+  const visible = [];
+  if (scroll > 0) {
+    const box = scroller.getBoundingClientRect();
+    for (const field of container.querySelectorAll('input[type=number]')) {
+      const rect = field.getBoundingClientRect();
+      if (rect.height && rect.bottom > box.top && rect.top < box.bottom) visible.push([field.id, rect.top]);
+    }
+  }
   updateControls(container, panel(model, d, ui), keep);
   changes = changesFor(model, d);
   showEdits(changes, ui, model.section);
   container.querySelectorAll('input[type=range]').forEach(fillSlider);
+  for (const [id, top] of visible) {
+    const rect = $(id)?.getBoundingClientRect();
+    if (!rect?.height) continue;
+    scroller.scrollTop += rect.top - top;
+    return;
+  }
   scroller.scrollTop = scroll;
 }
 function render(keep = true) {
@@ -150,7 +166,7 @@ function finish() {
   inspector();
   refresh();
 }
-function commit(mutate, { reset = false, visualOnly = false } = {}) {
+function commit(mutate, { openProject = false, visualOnly = false } = {}) {
   finish();
   const next = copy(model),
     prev = model;
@@ -158,11 +174,11 @@ function commit(mutate, { reset = false, visualOnly = false } = {}) {
     const result = mutate(next);
     apply(result ?? next, 'preview', visualOnly);
     if (history.record(prev, model)) autosave();
-    if (reset) {
+    if (openProject) {
       resetUI();
       viewport.fit(true);
     }
-    render(!reset);
+    render(!openProject);
     return true;
   } catch (e) {
     notice(e.message);
@@ -266,7 +282,7 @@ function handle(id) {
       render(false);
       break;
     case 'preset':
-      commit(() => createModel(v), { reset: true });
+      commit(() => createModel(v), { openProject: true });
       break;
     case 'select':
       select(i);
@@ -371,7 +387,8 @@ function handle(id) {
       break;
     case 'confirm-reset':
       dlg.close();
-      commit(() => ({ ...createModel(model.preset), name: model.name }), { reset: true });
+      // Reset is one edit in the current view. Keep the camera, tool and sheet.
+      commit((m) => ({ ...createModel(m.preset), name: m.name }));
       break;
     case 'help':
       help();
@@ -467,7 +484,7 @@ function bind() {
       const content = await file.text();
       if (!active()) return;
       const result = checkProject(JSON.parse(content));
-      if (commit(() => result, { reset: true })) notice('프로젝트를 불러왔습니다.');
+      if (commit(() => result, { openProject: true })) notice('프로젝트를 불러왔습니다.');
     } catch (err) {
       if (active()) notice(err instanceof SyntaxError ? '올바른 JSON 파일을 선택하세요.' : err.message);
     } finally {

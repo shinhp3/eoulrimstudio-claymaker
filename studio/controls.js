@@ -13,13 +13,10 @@ function patchNode(node, next) {
   }
   if (node.nodeType !== Node.ELEMENT_NODE) return;
   if (node.isEqualNode(next) && !node.querySelector('input') && node.tagName !== 'INPUT') return;
-  const keepOpen = node.tagName === 'DETAILS';
   for (const { name } of [...node.attributes]) {
-    if (keepOpen && name === 'open') continue;
     if (!next.hasAttribute(name)) node.removeAttribute(name);
   }
   for (const { name, value } of next.attributes) {
-    if (keepOpen && name === 'open') continue;
     if (node.getAttribute(name) !== value) node.setAttribute(name, value);
   }
   if (node.tagName === 'INPUT') {
@@ -47,6 +44,15 @@ export function updateControls(parent, html, preserve = true) {
   }
   const template = document.createElement('template');
   template.innerHTML = html;
+  // Resetting a pattern can remove several sliders before the open group.
+  // Match sections by their heading so their state follows them when they move.
+  const expanded = new Map();
+  for (const group of parent.querySelectorAll('details'))
+    expanded.set(group.querySelector('summary').textContent, group.open);
+  for (const group of template.content.querySelectorAll('details')) {
+    const open = expanded.get(group.querySelector('summary').textContent);
+    if (open !== undefined) group.open = open;
+  }
   reconcile(parent, template.content);
 }
 

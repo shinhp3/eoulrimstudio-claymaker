@@ -47,6 +47,18 @@ try {
   assert.match(await p.locator('.step b').innerText(), /11$/);
   await click('remove');
   assert.match(await p.locator('.step b').innerText(), /10$/);
+  const step = await p.locator('.step b').innerText();
+  const resetModel = async () => {
+    await click('reset');
+    await click('confirm-reset');
+    await tick();
+  };
+  await resetModel();
+  assert.equal(await act('view:front').getAttribute('aria-pressed'), 'true');
+  assert.equal(await act('tool:profile').getAttribute('aria-pressed'), 'true');
+  assert.equal(await p.locator('.step b').innerText(), step);
+  assert.equal(await act('type:smooth').getAttribute('aria-pressed'), 'true');
+  await click('undo');
   await click('view:perspective');
   assert.equal(await value('height'), 175);
   assert.equal(await value('wall'), 6);
@@ -62,6 +74,15 @@ try {
   await enter('slice', 72);
   await click('cut');
   assert.equal(await act('cut').getAttribute('aria-pressed'), 'false');
+  await resetModel();
+  assert.equal(await act('view:top').getAttribute('aria-pressed'), 'true');
+  assert.equal(await act('tool:section').getAttribute('aria-pressed'), 'true');
+  assert.equal(await act('cut').getAttribute('aria-pressed'), 'false');
+  assert.equal(await value('slice'), 72);
+  assert.ok(await num('slice').isVisible());
+  assert.equal(await value('twist'), 0);
+  await click('undo');
+  assert.equal(await value('twist'), 55);
   await click('cut');
   // The auxiliary camera has no right to change the photo or the main lens.
   const photo = async () => {
@@ -80,6 +101,14 @@ try {
   await click('view:perspective');
   assert.equal(await miniature.isVisible(), false);
   await click('compare');
+  await click('fit');
+  const centered = await photo();
+  await resetModel();
+  assert.equal(await act('compare').getAttribute('aria-pressed'), 'true');
+  assert.equal(await value('height'), 162);
+  await click('undo');
+  assert.equal(await value('height'), 175);
+  assert.ok((await photo()) === centered, 'reset and undo lost the 3D viewing angle');
   await click('capture');
   assert.equal(
     await p.locator('#photo').evaluate(async (img) => {
