@@ -1,8 +1,15 @@
-import { radiusAt, sectionRadius, footLimit } from './geo-curves.js';
+import { radiusAt, sectionRadius, footLimit } from './geo-curves.js?v=2.0.6';
 import { offsetWall } from './geo-offset.js';
-import { supportSamples } from './geo-extents.js';
+import { supportSamples } from './geo-extents.js?v=2.0.6';
+import { validateSlices, slicePoints } from './slice-edit.js?v=2.0.6';
 
-export { radiusAt, sectionRadius, sectionAngle, sectionInfluence, footLimit } from './geo-curves.js';
+export {
+  radiusAt,
+  sectionRadius,
+  sectionAngle,
+  sectionInfluence,
+  footLimit,
+} from './geo-curves.js?v=2.0.6';
 
 const qualitySettings = {
   draft: [60, 14, 2],
@@ -55,7 +62,7 @@ function checkInput({ profile, section, wall, floor, footH, footD }) {
     s.points.length > 128 ||
     s.points.some(
       (p, i) =>
-        !(p.angle >= 0 && p.angle < 360 && p.radius > 0) ||
+        !(p.angle >= -180 && p.angle <= 540 && p.radius > 0) ||
         !Number.isFinite(p.radius) ||
         (i && p.angle <= s.points[i - 1].angle)
     )
@@ -64,6 +71,9 @@ function checkInput({ profile, section, wall, floor, footH, footD }) {
       '수평 단면의 각도, 반지름, 적용 범위를 확인하세요. 제어점 각도는 순서대로 배치해 주세요.'
     );
   }
+  if (s.points.length > 1 && s.points.at(-1).angle - s.points[0].angle >= 360)
+    throw Error('윗면의 첫 점과 끝 점 사이에 간격을 남겨 주세요.');
+  validateSlices(s);
   if (footH > 0) {
     const limit = footLimit({ profile, section });
     if (footD > limit)
@@ -82,6 +92,13 @@ function elevations({ profile, section, floor, footH }, rows, minSteps, supports
     if (!anchors.some((v) => Math.abs(v - z) < 0.001)) anchors.push(z);
   };
   for (const p of profile) add(p.z);
+  // The edited ring and both ends of its blend must exist in draft, preview
+  // and STL, including when the control is very near the lip or the bottom.
+  for (const { at, reach } of section.slices ?? []) {
+    add(at * height);
+    if (at > reach) add((at - reach) * height);
+    if (at + reach < 1) add((at + reach) * height);
+  }
   if (mode !== 'all') {
     add(from * height);
     add(to * height);
@@ -99,7 +116,10 @@ function elevations({ profile, section, floor, footH }, rows, minSteps, supports
   for (let i = 0; i < lengths.length; ++i) {
     const a = anchors[i],
       b = anchors[i + 1];
-    const count = Math.max(lengths[i] < 0.01 ? 1 : minSteps, Math.ceil((rows * lengths[i]) / total));
+    const minimum = section.slices
+      ? Math.min(minSteps, Math.ceil((2 * rows * (b - a)) / height))
+      : minSteps;
+    const count = Math.max(lengths[i] < 0.01 ? 1 : minimum, Math.ceil((rows * lengths[i]) / total));
     for (let k = 0; k < count; ++k) zs.push(a + ((b - a) * k) / count);
   }
   zs.push(height);
@@ -125,6 +145,15 @@ function angularGrid(section, count, circular, supports) {
     for (const p of section.points) {
       if (p.radius !== 1) include((((p.angle + phase) % 360) + 360) % 360);
     }
+    // A turned slice may lie between columns aligned to the rim. Include
+    // the edited rays, bounding extra columns on densely sculpted models.
+    const limit = angles.length + 96;
+    for (const { at, radii } of section.slices ?? []) {
+      const turn = section.rotation + at * section.twist;
+      const controls = slicePoints(section, at);
+      for (let i = 0; i < radii.length && angles.length < limit; i++)
+        if (radii[i] !== null) include((controls[i].angle + turn + 720) % 360);
+    }
     angles.sort((a, b) => a - b);
   }
   return Float64Array.from(angles, (angle) => {
@@ -139,12 +168,14 @@ function makeRings(model, quality) {
   const { profile, section, footH, wall } = model;
   let [cols, rows, minSteps] = qualitySettings[quality];
   const circular =
+    !section.slices &&
     (section.scaleY ?? 1) === 1 &&
     section.aspect === 1 &&
     ['circle', 'ellipse', 'custom'].includes(section.kind) &&
     section.points.every((p) => p.radius === 1);
   const period = circular ? 4 : section.count * (section.count % 2 ? 4 : 2);
   const supports = circular || quality === 'draft' ? [] : supportSamples(model);
+  if (section.slices) rows = Math.max(rows, { draft: 28, preview: 56, standard: 96, fine: 144 }[quality]);
   if ((quality === 'standard' || quality === 'fine') && !circular) {
     const qualityScale = quality === 'fine' ? 1.55 : 1;
     const frequency = ['flower', 'wave', 'polygon'].includes(section.kind) ? section.count : 2;
@@ -169,9 +200,10 @@ function makeRings(model, quality) {
   for (let j = 0; j < levels.length; ++j) {
     const z = levels[j] - footH;
     const r = radiusAt(profile, z);
+    const slice = slicePoints(section, z / height);
     let min = Infinity;
     for (let i = 0; i < n; ++i) {
-      const v = circular ? r : r * sectionRadius(section, angles[i] * (180 / Math.PI), z / height);
+      const v = circular ? r : r * sectionRadius(section, angles[i] * (180 / Math.PI), z / height, slice);
       outer[j * n + i] = v;
       min = Math.min(min, v);
     }

@@ -1,6 +1,8 @@
-import { radiusAt, sectionRadius, sectionAngle } from './geometry.js';
+import { radiusAt, sectionRadius, sectionAngle } from './geometry.js?v=2.0.6';
 import { horizontalSection as horizontalCut } from './sections.js';
-import { frontOutline } from './front-profile.js?v=2.0.5';
+import { slicePoints } from './slice-edit.js?v=2.0.6';
+import { groupSize } from './radial-controls.js?v=2.0.6';
+import { frontOutline } from './front-profile.js?v=2.0.6';
 
 const tau = Math.PI * 2;
 const accent = '#aa5839';
@@ -136,7 +138,8 @@ function dimensions(ctx, rig, left, right, top, bottom, note) {
     return;
   }
   const widthText = mm(dx / scale);
-  label(ctx, (left + right) / 2, y, low ? widthText + '  ·  ' + note : widthText);
+  const textX = low && w <= 440 && y > h - 66 ? w / 2 + 43 : (left + right) / 2;
+  label(ctx, textX, y, low ? widthText + '  ·  ' + note : widthText);
   if (dy > 70) label(ctx, x, (top + bottom) / 2, mm(dy / scale), ink, undefined, true);
   else label(ctx, Math.max(36, x), top - 22, mm(dy / scale));
   if (note && !low) label(ctx, (left + right) / 2, top - 28, note, accent);
@@ -229,19 +232,20 @@ function rimDetail(ctx, rig, model, selected, edge) {
   return handles;
 }
 
-function horizontalSection(ctx, rig, model, slice, mesh) {
+function horizontalSection(ctx, rig, model, slice, mesh, reach) {
   const { profile, section } = model;
   const { x, y, scale } = rig;
   const bearing = rig.pose.bearing;
   const z = slice * profile.at(-1).z;
   const base = radiusAt(profile, z) * scale;
+  const local = slicePoints(section, slice);
   let left = x,
     right = x,
     top = y,
     bottom = y;
   const outline = [];
   for (let a = 0; a < 360; a += 0.5) {
-    const radius = base * sectionRadius(section, a + bearing, slice);
+    const radius = base * sectionRadius(section, a + bearing, slice, local);
     const px = x + radius * Math.cos((a * tau) / 360);
     const py = y - radius * Math.sin((a * tau) / 360);
     left = Math.min(left, px);
@@ -264,14 +268,15 @@ function horizontalSection(ctx, rig, model, slice, mesh) {
       ? '축 맞춤 · '
       : '';
   dimensions(ctx, rig, left, right, top, bottom, axis + '높이 ' + mm(z + model.footH));
-  return section.points.map(({ angle, radius }) => {
-    const a = sectionAngle(section, angle, slice);
+  return section.points.map(({ angle, radius }, i) => {
+    const a = sectionAngle(section, reach && local ? local[i].angle : angle, slice);
     // The drag follows the on-screen ray. Keep the actual angle for the
     // radialMetric lookup so an axis reset never edits the wrong radius.
     const ux = Math.cos(((a - bearing) * tau) / 360),
       uy = -Math.sin(((a - bearing) * tau) / 360);
-    const r = base * sectionRadius(section, a, slice);
-    const handle = { x: x + r * ux, y: y + r * uy, ux, uy, radius, angle: a };
+    const r = base * sectionRadius(section, a, slice, local);
+    const factor = reach ? (local?.[i].radius ?? 1) : radius;
+    const handle = { x: x + r * ux, y: y + r * uy, ux, uy, radius: factor, angle: a };
     line(
       ctx,
       [
@@ -326,13 +331,13 @@ export function drawEditor(ctx, rig, model, options, dragging, mesh) {
   const edge = front ? frontOutline(mesh, options.cut) : null;
   const cut = options.cut ? mesh : null;
   if (cut) {
-    ctx.fillStyle = '#efeee9ad';
+    ctx.fillStyle = '#efeee99e';
     ctx.fillRect(0, 0, rig.w, rig.h);
   }
   guides(ctx, rig, grid, front);
   const handles = front
     ? frontSection(ctx, rig, model, edge)
-    : horizontalSection(ctx, rig, model, slice, cut);
+    : horizontalSection(ctx, rig, model, slice, cut, options.reach);
   const p = handles[selected];
   if (p)
     line(
@@ -345,7 +350,7 @@ export function drawEditor(ctx, rig, model, options, dragging, mesh) {
       1,
       true
     );
-  const step = !front && model.section.symmetry && p ? handles.length / model.section.count : 0;
+  const step = !front && model.section.symmetry && p ? groupSize(model.section) : 0;
   handles.forEach((handle, i) => {
     if (i !== selected) marker(ctx, handle, false, step > 0 && (i - selected) % step === 0);
   });

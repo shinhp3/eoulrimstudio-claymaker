@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.js';
-import { sectionAngle } from './geo-curves.js';
+import { sectionAngle } from './geo-curves.js?v=2.0.6';
 
 const clamp = THREE.MathUtils.clamp;
 const fov = 27;

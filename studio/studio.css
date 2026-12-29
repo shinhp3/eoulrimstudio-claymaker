@@ -848,8 +848,26 @@ details[open] summary .icon {
 .patterns button {
   font-size: 12px;
 }
-.patterns button:last-child {
-  grid-column: span 3;
+.value.point-count {
+  padding: 0;
+  gap: 2px;
+  height: 38px;
+}
+.point-count input[type='number'] {
+  width: 28px;
+}
+.point-step {
+  width: 38px;
+  min-height: 38px;
+  padding: 0;
+  color: #685b50;
+  background: transparent;
+}
+.point-step .icon {
+  width: 16px;
+}
+.section-editor details[data-group='점 설정'] {
+  margin-bottom: 10px;
 }
 .check {
   font-size: 13px;
@@ -926,6 +944,65 @@ details[open] summary .icon {
 }
 .section-editor summary[data-edited] .slice-value + .icon {
   margin-left: 0;
+}
+.section-editor input[type='range'][data-key='slice'] {
+  background: linear-gradient(
+      to right,
+      #e5e3dc var(--low),
+      #bc643a var(--low),
+      #bc643a var(--high),
+      #e5e3dc var(--high)
+    )
+    left center / 100% 4px no-repeat;
+}
+.slice-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: #56554f;
+  font-weight: 550;
+  font-size: 13px;
+  margin: 0 0 7px;
+}
+.slice-span {
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: #974620;
+}
+.slice-brush .options [aria-pressed='true'] {
+  background: #a4512e;
+}
+.saved-slices .slice-row {
+  margin-bottom: 3px;
+}
+.saved-slices .subtle {
+  font-size: 12px;
+  min-height: 34px;
+  padding: 2px;
+}
+.slice-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.slice-list button {
+  background: var(--fill);
+  font-size: 12px;
+  min-height: 34px;
+  padding: 0 10px;
+  min-width: 44px;
+}
+.slice-list button[aria-pressed='true'] {
+  background: #f5e8dc;
+  color: #8e3d19;
+  box-shadow: inset 0 0 0 1px #b05c3e;
+}
+.slice-brush ~ h3 {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
 }
 dialog {
   width: min(428px, 94vw);
@@ -1385,12 +1462,9 @@ dialog .actions {
     height: 18px;
   }
   .patterns {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 5px;
     margin-bottom: 12px;
-  }
-  .patterns button:last-child {
-    grid-column: auto;
   }
   .patterns button {
     min-height: 36px;
@@ -1399,6 +1473,42 @@ dialog .actions {
   .pair button,
   .options button {
     min-height: 40px;
+  }
+}
+/* Keep all four falloff choices in reach in the initial phone sheet. */
+@media (max-width: 900px) and (max-height: 755px) {
+  .field:has(#num-slice) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 10px;
+    margin-bottom: 5px;
+  }
+  .field:has(#num-slice) .value {
+    order: 1;
+    padding-inline: 6px;
+  }
+  .section-editor input[data-key='slice'][type='range'] {
+    min-width: 0;
+    height: 34px;
+  }
+  .slice-brush .slice-row {
+    margin-bottom: 4px;
+  }
+}
+@media (max-width: 900px) and (max-height: 640px) {
+  .section-head,
+  .symmetry {
+    min-height: 38px;
+  }
+  .field:has(#num-slice),
+  .slice-brush .slice-row {
+    margin-bottom: 2px;
+  }
+  .slice-brush .options {
+    padding: 1px;
+  }
+  .slice-brush .options button {
+    min-height: 34px;
   }
 }
 @media (max-width: 440px) {

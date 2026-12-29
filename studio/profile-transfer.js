@@ -1,6 +1,6 @@
-import { radiusAt } from './geo-curves.js';
+import { radiusAt } from './geo-curves.js?v=2.0.6';
 import { corresponding, commonScale } from './profile-match.js?v=2.0.5';
-import { clamp, last } from './project.js?v=2.0.5';
+import { clamp, last } from './project.js?v=2.0.6';
 
 const near = (a, b) => Math.abs(a - b) < 1e-8;
 const clean = (v) => +v.toFixed(10);

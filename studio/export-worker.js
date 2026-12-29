@@ -1,4 +1,4 @@
-import { buildMesh } from './geometry.js';
+import { buildMesh } from './geometry.js?v=2.0.6';
 import { exportSTL, shrinkScale } from './print.js';
 
 self.onmessage = ({ data: { model, quality, shrink } }) => {

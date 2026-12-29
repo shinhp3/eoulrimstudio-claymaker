@@ -1,3 +1,5 @@
+import { slicePoints } from './slice-edit.js?v=2.0.6';
+
 // Polar coordinates make both profiles editable as single-valued functions.
 // The vertical profile uses cubic Béziers whose handles stay in monotone
 // order on both axes. A narrow neck cannot overshoot or loop back on itself.
@@ -100,10 +102,12 @@ function pattern(section, angle) {
 
 // Periodic, shape-preserving Hermite interpolation in *angle*, including the
 // interval across 360°. A dragged control interpolates exactly at its angle.
-function multiplier(points, angle) {
+export function multiplier(points, angle) {
   const n = points.length;
   if (!n) return 1;
   if (n === 1) return points[0].radius;
+  if (angle < points[0].angle || angle >= points[0].angle + 360)
+    angle = points[0].angle + wrap(angle - points[0].angle);
   let i = 0;
   while (i < n && points[i].angle <= angle) i++;
   const a = points[(i + n - 2) % n],
@@ -125,7 +129,7 @@ export function sectionAngle(section, localAngle, t) {
   return wrap(Math.atan2(scale * Math.sin(angle * DEG), Math.cos(angle * DEG)) / DEG);
 }
 
-export function sectionRadius(section, angle, t) {
+export function sectionRadius(section, angle, t, slice = slicePoints(section, t)) {
   // Undo the world Y stretch first. The pattern, including rotation and
   // height effects, is defined in the original polar coordinate system.
   const scale = section.scaleY ?? 1;
@@ -137,8 +141,11 @@ export function sectionRadius(section, angle, t) {
     angle = Math.atan2(y, x) / DEG;
   }
   const influence = sectionInfluence(section, t);
-  if (!influence) return stretch;
+  if (!influence && !slice) return stretch;
   const local = wrap(angle - section.rotation - t * section.twist);
+  // Local pulls work on the actual outer wall, even below a rim-only pattern.
+  if (slice) stretch *= multiplier(slice, local);
+  if (!influence) return stretch;
   const radians = local * DEG;
   const ellipse =
     section.aspect === 1
@@ -149,12 +156,16 @@ export function sectionRadius(section, angle, t) {
 }
 
 export function footLimit(model) {
+  const slice = slicePoints(model.section, 0);
   let smallest = Infinity;
   for (let angle = 0; angle < 360; angle += 0.5) {
-    smallest = Math.min(smallest, sectionRadius(model.section, angle, 0));
+    smallest = Math.min(smallest, sectionRadius(model.section, angle, 0, slice));
   }
-  for (const p of model.section.points) {
-    smallest = Math.min(smallest, sectionRadius(model.section, sectionAngle(model.section, p.angle, 0), 0));
+  for (const p of [...model.section.points, ...(slice ?? [])]) {
+    smallest = Math.min(
+      smallest,
+      sectionRadius(model.section, sectionAngle(model.section, p.angle, 0), 0, slice)
+    );
   }
   // Leave an annulus under the body so no foot seam collapses to zero area.
   return Math.floor((2 * model.profile[0].r * smallest - 0.2) * 10) / 10;
@@ -163,17 +174,24 @@ export function footLimit(model) {
 // At a control angle the actual radius is offset + multiplier * gain.
 // For partial height effects the offset can be nonzero, and the gain can
 // disappear altogether. Use this mapping for both dragging and mm entry.
-export function radialMetric(model, worldAngle, t) {
+export function radialMetric(model, worldAngle, t, local = false) {
   const base = radiusAt(model.profile, model.profile.at(-1).z * t);
+  if (local) {
+    const gain = base * sectionRadius(model.section, worldAngle, t, null);
+    return { offset: 0, gain, min: 0.55 * gain, max: 1.45 * gain };
+  }
+  const slice = slicePoints(model.section, t);
   const plain = { ...model.section, points: [] };
   const zero = { ...plain, points: [{ angle: 0, radius: 0 }] };
-  const offset = base * sectionRadius(zero, worldAngle, t);
-  const gain = base * sectionRadius(plain, worldAngle, t) - offset;
+  const offset = base * sectionRadius(zero, worldAngle, t, slice);
+  const gain = base * sectionRadius(plain, worldAngle, t, slice) - offset;
   return { offset, gain, min: offset + 0.55 * gain, max: offset + 1.45 * gain };
 }
-export function radialPosition(model, index, t) {
+export function radialPosition(model, index, t, local = false) {
   const point = model.section.points[index];
-  const angle = sectionAngle(model.section, point.angle, t);
-  const metric = radialMetric(model, angle, t);
-  return { ...metric, value: metric.offset + metric.gain * point.radius };
+  const edited = local ? slicePoints(model.section, t)?.[index] : null;
+  const angle = sectionAngle(model.section, edited?.angle ?? point.angle, t);
+  const metric = radialMetric(model, angle, t, local);
+  const factor = local ? (edited?.radius ?? 1) : point.radius;
+  return { ...metric, value: metric.offset + metric.gain * factor };
 }

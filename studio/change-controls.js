@@ -1,3 +1,4 @@
+import { groupSize } from './radial-controls.js?v=2.0.6';
 // Marks are rebuilt after the inspector reconciles its controls. They are
 // derived UI, never serialized into a project or into an undo snapshot.
 const scope = () => document.getElementById('inspector');
@@ -9,6 +10,7 @@ const selectors = {
   mode: '[data-act^="mode:"][aria-pressed="true"]',
   symmetry: '.check',
   radial: '#num-radialMM',
+  local: '.slice-brush',
   added: '.step b',
   removed: '.pair',
 };
@@ -57,7 +59,7 @@ export function showEdits({ rows, linked }, ui, section) {
     ui.tool === 'profile'
       ? ui.front
       : section.symmetry && ui.top >= 0
-        ? ui.top % (section.points.length / section.count)
+        ? ui.top % groupSize(section)
         : ui.top;
   const active = (row) => row.tool === ui.tool && (row.index === null || row.index === selected);
   linked.filter(active).forEach((row) => mark(row, true));

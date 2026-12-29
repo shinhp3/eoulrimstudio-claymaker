@@ -1,9 +1,9 @@
-import { CameraRig } from './view-camera.js?v=2.0.5';
-import { drawEditor } from './view-editor.js?v=2.0.5';
-import { Interaction } from './view-input.js?v=2.0.1';
-import { Stage } from './view-stage.js?v=2.0.5';
-import { MiniPreview } from './view-mini.js?v=2.0.5';
-import { frontOutline } from './front-profile.js?v=2.0.5';
+import { CameraRig } from './view-camera.js?v=2.0.6';
+import { drawEditor } from './view-editor.js?v=2.0.6';
+import { Interaction } from './view-input.js?v=2.0.6';
+import { Stage } from './view-stage.js?v=2.0.6';
+import { MiniPreview } from './view-mini.js?v=2.0.6';
+import { frontOutline } from './front-profile.js?v=2.0.6';
 
 /** Public adapter. The renderer never mutates a project, mesh, or history. */
 export class Viewport {
@@ -132,7 +132,17 @@ export class Viewport {
     ctx.clearRect(0, 0, w, h);
     this.handles =
       rig.view === 'perspective' ? [] : drawEditor(ctx, rig, model, options, this.input.dragging, mesh);
-    if (inset) this.mini.paint(ctx, stage, model, inset, w, h, options.showSlice ? options.slice : null);
+    if (inset)
+      this.mini.paint(
+        ctx,
+        stage,
+        model,
+        inset,
+        w,
+        h,
+        options.showSlice ? options.slice : null,
+        options.reach
+      );
   }
 
   // Render and read synchronously in one frame; preserveDrawingBuffer is not

@@ -1,6 +1,6 @@
 // All coordinates stay in mm until the legacy order form boundary.
 import { presets, categories } from './presets.js';
-import { round } from './project.js?v=2.0.5';
+import { round } from './project.js?v=2.0.6';
 
 export const embedded =
   window.parent !== window && new URLSearchParams(location.search).get('embed') === '1';
@@ -8,6 +8,7 @@ export function sendToOrder(model, d, screenshot) {
   const group = presets.find((p) => p.id === model.preset).category;
   const roundShape =
     model.section.kind === 'circle' &&
+    !model.section.slices &&
     Math.abs(d.width - d.depth) < 0.05 &&
     model.section.points.every((p) => p.radius === 1);
   const shape = roundShape ? ['plate', 'cup', 'bowl', 'etc'][categories.indexOf(group)] : 'etc';

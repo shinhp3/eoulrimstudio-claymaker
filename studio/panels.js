@@ -1,8 +1,10 @@
 import { icon } from './icons.js?v=2.0.3';
 import { presets, categories } from './presets.js';
-import { last, round, locks, types, modes } from './project.js?v=2.0.5';
-import { footLimit } from './geometry.js';
-import { radialPosition } from './geo-curves.js';
+import { last, round, locks, types, modes } from './project.js?v=2.0.6';
+import { footLimit } from './geometry.js?v=2.0.6';
+import { radialPosition } from './geo-curves.js?v=2.0.6';
+import { defaultReach, reaches, sliceAt, slicePoints } from './slice-edit.js?v=2.0.6';
+import { pointStep, angleLimits } from './radial-controls.js?v=2.0.6';
 
 export const label = {
   perspective: '3D 보기',
@@ -46,8 +48,18 @@ function num(key, title, value, min, max, step = 0.1, unit = 'mm', locked = fals
   const rail = span
     ? Math.min(max, Math.max(value <= 45 && key === 'height' ? 60 : span, Math.ceil(value)))
     : max;
-  return `<div class="field"><label for="num-${key}">${title}</label><span class="value">
-    <input id="num-${key}" data-key="${key}" type="number" inputmode="${min < 0 ? 'decimal' : step === 1 ? 'numeric' : 'decimal'}" min="${min}" max="${max}" value="${round(value)}" step="any" ${disabled(locked)}><small>${unit}</small></span>
+  const adjust = key === 'points' || key === 'count';
+  const change = (dir) =>
+    button(
+      key + ':' + (value + dir * step),
+      '',
+      dir < 0 ? 'minus' : 'plus',
+      'point-step',
+      `aria-label="${title} ${dir < 0 ? '줄이기' : '늘리기'}" ${disabled(dir < 0 ? value <= min : value >= max)}`
+    );
+  return `<div class="field"><label for="num-${key}">${title}</label><span class="value${adjust ? ' point-count' : ''}">
+    ${adjust ? change(-1) : ''}
+    <input id="num-${key}" data-key="${key}" type="number" inputmode="${min < 0 ? 'decimal' : step === 1 ? 'numeric' : 'decimal'}" min="${min}" max="${max}" value="${round(value)}" step="any" ${disabled(locked)}><small>${unit}</small>${adjust ? change(1) : ''}</span>
     ${slider ? `<input aria-label="${title} 조절" type="range" min="${min}" max="${rail}" step="${step}" data-key="${key}" value="${round(value)}" ${disabled(locked)}>` : ''}</div>`;
 }
 export function gallery(category, preset) {
@@ -92,7 +104,11 @@ function detailsPanel(m, d) {
   const h = last(m).z,
     s = m.section;
   const circular =
-    s.kind === 'circle' && s.aspect === 1 && s.scaleY === 1 && s.points.every((p) => p.radius === 1);
+    s.kind === 'circle' &&
+    !s.slices &&
+    s.aspect === 1 &&
+    s.scaleY === 1 &&
+    s.points.every((p) => p.radius === 1);
   const tone = colorName(m.color) || '직접 선택';
   const palette = colors
     .map(([c, n]) =>
@@ -160,7 +176,13 @@ function frontPanel(m, i, edge) {
 export function sliceLabel(m, slice) {
   return +(100 * slice).toFixed(1) + '% · ' + +(m.footH + last(m).z * slice).toFixed(1) + ' mm';
 }
-function topPanel(m, i, slice) {
+const percent = (t) => +(t * 100).toFixed(1) + '%';
+export function rangeLabel(slice, reach) {
+  return reach
+    ? percent(Math.max(0, slice - reach)) + ' ~ ' + percent(Math.min(1, slice + reach))
+    : '전체 높이';
+}
+function topPanel(m, { top: i, slice, brush = defaultReach, reach }) {
   const s = m.section,
     p = s.points[i],
     n = s.points.length,
@@ -168,23 +190,38 @@ function topPanel(m, i, slice) {
   const patterns = [
     ['circle', '원형'],
     ['ellipse', '타원형'],
-    ['polygon3', '삼각형'],
-    ['polygon4', '사각형'],
-    ['polygon5', '오각형'],
-    ['polygon6', '육각형'],
     ['polygon', '다각형'],
     ['flower', '꽃잎'],
     ['wave', '물결'],
     ['custom', '자유형'],
   ];
-  const selected = poly && s.count <= 6 ? 'polygon' + s.count : s.kind;
-  const metric = p ? radialPosition(m, i, slice) : null;
+  const selected = s.kind;
+  const step = pointStep(s);
+  const limits = p && angleLimits(s.points, i, !!reach);
+  const angle = p && (reach ? (slicePoints(s, slice)?.[i].angle ?? p.angle) : p.angle);
+  const metric = p ? radialPosition(m, i, slice, !!reach) : null;
   const advanced = `
-    ${num('points', '제어점 수', n, s.symmetry ? s.count : 3, s.symmetry ? Math.floor(64 / s.count) * s.count : 64, s.symmetry ? s.count : 1, '개')}
     ${p ? num('radialMM', '중심에서 거리', metric.value, round(metric.min), round(metric.max), 0.1, 'mm', metric.gain < 0.01, false) : ''}
-    ${!s.symmetry && p ? num('angle', '점 각도', p.angle, i ? round(s.points[i - 1].angle + 1) : 0, i === n - 1 ? 359 : round(s.points[i + 1].angle - 1), 0.1, '°') : ''}`;
+    ${p ? num('angle', '점 각도', angle, Math.ceil(limits.min * 100) / 100, Math.floor(limits.max * 100) / 100, 0.1, '°') : ''}`;
+  const active = sliceAt(s, slice);
+  const saved = s.slices
+    ? `<div class="saved-slices">
+    <div class="slice-row">수정한 높이${button('reset-slice', '이 높이 초기화', 'reset', 'subtle', disabled(!active))}</div>
+    <div class="slice-list">${s.slices
+      .map((layer, index) =>
+        button('slice:' + index, percent(layer.at), '', '', `aria-pressed="${layer === active}"`)
+      )
+      .join('')}</div>
+    </div>`
+    : '';
   const layers = `
-    ${num('slice', '보는 높이', 100 * slice, 0, 100, 1, '%')}
+    ${num('slice', '편집 높이', 100 * slice, 0, 100, 1, '%')}
+    <div class="slice-brush" role="group" aria-label="점 이동 범위">
+      <div class="slice-row">점 이동 범위<output class="slice-span">${rangeLabel(slice, brush)}</output></div>
+      ${options('reach', reaches, ['좁게', '보통', '넓게', '전체'], brush)}
+    </div>
+    ${saved}
+    <h3>무늬 적용</h3>
     ${options('mode', modes, ['전체', '위로', '아래로', '중간'], s.mode)}
     ${s.mode === 'all' ? '' : num('from', '시작 높이', 100 * s.from, 0, round(100 * s.to - 5), 1, '%') + num('to', '끝 높이', 100 * s.to, round(100 * s.from + 5), 100, 1, '%')}
     ${num('twist', '위로 비틀기', s.twist, -180, 180, 1, '°')}`;
@@ -192,17 +229,18 @@ function topPanel(m, i, slice) {
     <label class="check symmetry">대칭 편집<input role="switch" data-key="symmetry" type="checkbox" ${s.symmetry ? 'checked' : ''}></label></div>
     <div class="patterns">${patterns.map(([k, t]) => button('kind:' + k, t, '', '', `aria-pressed="${selected === k}"`)).join('')}</div>
     ${s.kind === 'circle' || s.kind === 'ellipse' ? '' : num('count', poly ? '변 개수' : s.kind === 'flower' ? '꽃잎 수' : '반복 수', s.count, 3, 16, 1, '개')}
+    ${num('points', '제어점 수', n, Math.max(3, step), Math.floor(64 / step) * step, step, '개')}
+    ${p ? block('점 설정', advanced) : ''}
     ${['flower', 'wave'].includes(s.kind) ? num('bulge', '돌출 정도', s.bulge * 100, 0, 35, 1, '%') + num('sharp', '뾰족함', s.sharp * 100, 0, 100, 1, '%') + num('dip', '오목한 깊이', s.dip * 100, 0, 35, 1, '%') : ''}
     ${['polygon', 'flower', 'wave'].includes(s.kind) ? num('round', poly ? '모서리 둥글기' : '곡률', s.round * 100, 0, 100, 1, '%') : ''}
     ${num('aspect', '세로 / 가로 비율', s.aspect * 100, 40, 160, 1, '%')}
     ${num('rotation', '패턴 회전', s.rotation, -180, 180, 1, '°')}
-    ${block('높이별 단면', layers, s.mode !== 'all', `<output class="slice-value" for="num-slice">${sliceLabel(m, slice)}</output>`)}
-    ${block('점 설정', advanced)}
+    ${block('높이별 단면', layers, s.mode !== 'all' || !!s.slices, `<output class="slice-value" for="num-slice">${sliceLabel(m, slice)}</output>`)}
     </section>`;
 }
 export function panel(m, d, ui, edge) {
   if (ui.tool === 'profile') return frontPanel(m, ui.front, edge);
-  if (ui.tool === 'section') return topPanel(m, ui.top, ui.slice);
+  if (ui.tool === 'section') return topPanel(m, ui);
   if (ui.tool === 'presets') return gallery(ui.category, m.preset);
   return detailsPanel(m, d);
 }

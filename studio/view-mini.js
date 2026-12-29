@@ -1,4 +1,4 @@
-import { CameraRig } from './view-camera.js?v=2.0.5';
+import { CameraRig } from './view-camera.js?v=2.0.6';
 import { icon } from './icons.js?v=2.0.3';
 
 // All coordinates are CSS pixels within the one editing viewport. Keep the
@@ -145,7 +145,7 @@ export class MiniPreview {
     return this.folded ? null : a;
   }
 
-  paint(ctx, stage, model, box, w, h, slice) {
+  paint(ctx, stage, model, box, w, h, slice, reach = 0) {
     const { x, y, width, height, header } = box;
     const rig = this.rig;
     // Fit to the complete vessel even if the editor is zoomed into a point.
@@ -154,7 +154,7 @@ export class MiniPreview {
     const sliceZ = slice == null ? -1 : model.footH + model.profile.at(-1).z * slice;
     const value = slice == null ? '' : +(slice * 100).toFixed(1) + '%';
     if (this.heightText.textContent !== value) this.heightText.textContent = value;
-    stage.drawInset(camera, rig, box, w, h, sliceZ);
+    stage.drawInset(camera, rig, box, w, h, sliceZ, reach * model.profile.at(-1).z);
     ctx.save();
     ctx.beginPath();
     if (ctx.roundRect) ctx.roundRect(x, y, width, height, 13);

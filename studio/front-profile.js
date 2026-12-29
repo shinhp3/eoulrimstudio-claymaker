@@ -1,6 +1,7 @@
-import { sectionRadius } from './geo-curves.js';
-import { movePoint } from './project.js?v=2.0.5';
+import { sectionRadius } from './geo-curves.js?v=2.0.6';
+import { movePoint } from './project.js?v=2.0.6';
 import { verticalSection } from './sections.js';
+import { slicePoints } from './slice-edit.js?v=2.0.6';
 
 // A profile radius is the input to the loft. Its displayed X coordinate
 // depends on the horizontal shape at that particular height.
@@ -62,12 +63,13 @@ export function frontOutline(mesh, cut) {
 // the preview's rays, including off-grid control angles, for its silhouette.
 function frontFactor(section, t, cut, mesh) {
   if (cut) return sectionRadius(section, 0, t);
+  const slice = slicePoints(section, t);
   const p = mesh.positions;
   let factor = 0;
   for (let i = 0; i < mesh.ringSize * 3; i += 3) {
     if (p[i] <= 0) continue;
     const angle = Math.atan2(p[i + 1], p[i]);
-    factor = Math.max(factor, Math.cos(angle) * sectionRadius(section, (angle * 180) / Math.PI, t));
+    factor = Math.max(factor, Math.cos(angle) * sectionRadius(section, (angle * 180) / Math.PI, t, slice));
   }
   return factor;
 }

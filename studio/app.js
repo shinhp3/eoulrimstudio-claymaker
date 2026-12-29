@@ -1,11 +1,12 @@
-import { Viewport } from './viewport.js?v=2.0.5';
+import { Viewport } from './viewport.js?v=2.0.6';
 import { bindSheet } from './sheet.js';
-import { changesFor } from './changes.js?v=2.0.5';
-import { showEdits, revealEdit } from './change-controls.js?v=2.0.5';
+import { changesFor } from './changes.js?v=2.0.6';
+import { showEdits, revealEdit } from './change-controls.js?v=2.0.6';
 import { updateControls, updateNavigation, bindControlInputs } from './controls.js?v=2.0.5';
-import { buildMesh, footLimit, radiusAt } from './geometry.js';
-import { radialPosition } from './geo-curves.js';
-import { frontOutline, moveFrontPoint } from './front-profile.js?v=2.0.5';
+import { buildMesh, footLimit, radiusAt } from './geometry.js?v=2.0.6';
+import { radialPosition } from './geo-curves.js?v=2.0.6';
+import { defaultReach, reaches, removeSlice, sliceAt, slicePoints } from './slice-edit.js?v=2.0.6';
+import { frontOutline, moveFrontPoint } from './front-profile.js?v=2.0.6';
 import { presets, categories, createModel } from './presets.js';
 import {
   checkProject,
@@ -14,16 +15,15 @@ import {
   History,
   insertPoint,
   removePoint,
-  moveRadial,
   save,
   restore,
   bounds,
-} from './project.js?v=2.0.5';
-import { changePreset, edit, setPattern } from './edit.js?v=2.0.5';
-import { label, button, gallery, toolList, panel, sliceLabel } from './panels.js?v=2.0.5';
+} from './project.js?v=2.0.6';
+import { changePreset, dragTopPoint, edit, setPattern } from './edit.js?v=2.0.6';
+import { label, button, gallery, toolList, panel, sliceLabel, rangeLabel } from './panels.js?v=2.0.6';
 import { icon, hydrateIcons } from './icons.js?v=2.0.3';
-import { embedded } from './services.js?v=2.0.5';
-import { menu, help, resetDialog, photo, exportDialog, download, changeDialog } from './dialogs.js?v=2.0.5';
+import { embedded } from './services.js?v=2.0.6';
+import { menu, help, resetDialog, photo, exportDialog, download, changeDialog } from './dialogs.js?v=2.0.6';
 
 const $ = (id) => document.getElementById(id);
 const action = (id) => document.querySelector('[data-act="' + id + '"]');
@@ -37,6 +37,7 @@ const ui = {
   cut: true,
   compare: false,
   slice: 1,
+  brush: defaultReach,
   front: -1,
   top: -1,
   category: 3,
@@ -63,13 +64,52 @@ function autosave() {
 function selected() {
   return ui.view === 'front' ? ui.front : ui.view === 'top' ? ui.top : -1;
 }
+function sliceTool() {
+  const layer = sliceAt(model.section, ui.slice);
+  const open = !!$('inspector').querySelector('details[open] .slice-value');
+  // The normal top view keeps its whole-vessel drag. Opening the height
+  // controls or working on a lower ring selects a local brush by default.
+  const active = ui.slice !== 1 || open || !!layer;
+  const brush = ui.brush && (layer?.reach ?? ui.brush);
+  const showSlice = ui.view === 'top' && (active || model.section.mode !== 'all');
+  return { ...ui, brush, reach: active && showSlice ? brush : 0, showSlice };
+}
+function updateSliceUI() {
+  const root = $('inspector');
+  const rail = root.querySelector('input[type=range][data-key=slice]');
+  if (!rail) return;
+  const { slice, brush } = sliceTool();
+  root.querySelector('.slice-value').value = sliceLabel(model, slice);
+  root.querySelector('.slice-span').value = rangeLabel(slice, brush);
+  rail.style.setProperty('--low', (brush ? Math.max(0, slice - brush) * 100 : 0) + '%');
+  rail.style.setProperty('--high', (brush ? Math.min(1, slice + brush) * 100 : 100) + '%');
+  for (const b of root.querySelectorAll('[data-act^="reach:"]'))
+    b.setAttribute('aria-pressed', Number(b.dataset.act.split(':')[1]) === brush);
+  const active = sliceAt(model.section, slice);
+  root
+    .querySelectorAll('.slice-list button')
+    .forEach((b, i) => b.setAttribute('aria-pressed', model.section.slices[i] === active));
+  const reset = root.querySelector('[data-act="reset-slice"]');
+  if (reset) reset.disabled = !active;
+}
+// When the group opens near the bottom of a short sheet, put its slider and
+// brush below the sticky symmetry switch. Leave normal scrolling untouched.
+function revealSlice() {
+  const root = $('inspector');
+  const range = root.querySelector('details[open] .slice-brush');
+  if (!range) return;
+  const scroller = mobile.matches ? root : $('right');
+  const box = scroller.getBoundingClientRect();
+  const sticky = root.querySelector('.section-head').offsetHeight;
+  const top = box.top + sticky + 5;
+  const start = $('num-slice').closest('.field').getBoundingClientRect().top;
+  const end = range.getBoundingClientRect().bottom;
+  if (start >= top && end <= box.bottom) return;
+  const title = range.closest('details').querySelector('summary').getBoundingClientRect().top;
+  scroller.scrollTop += (end - title + 6 <= box.bottom - top ? title : start) - top;
+}
 function refresh() {
-  const showSlice =
-    ui.view === 'top' &&
-    (ui.slice !== 1 ||
-      model.section.mode !== 'all' ||
-      !!$('inspector').querySelector('details[open] .slice-value'));
-  viewport.update(model, mesh, { ...ui, selected: selected(), showSlice });
+  viewport.update(model, mesh, { ...sliceTool(), selected: selected() });
   $('size').textContent = [d.width, d.depth, d.height].map((n) => +n.toFixed(1)).join(' × ') + ' mm';
   $('size').hidden = ui.view !== 'perspective';
   $('guide').textContent =
@@ -103,7 +143,8 @@ function inspector(keep = true) {
     }
   }
   const edge = frontOutline(mesh, ui.cut);
-  updateControls(container, panel(model, d, ui, edge), keep);
+  updateControls(container, panel(model, d, sliceTool(), edge), keep);
+  if (ui.tool === 'section') updateSliceUI();
   changes = changesFor(model, d, edge);
   showEdits(changes, ui, model.section);
   container.querySelectorAll('input[type=range]').forEach(fillSlider);
@@ -202,7 +243,8 @@ function commit(mutate, { openProject = false, visualOnly = false } = {}) {
 function resetUI() {
   ui.front = -1;
   ui.top = -1;
-  ui.slice = 1;
+  ui.slice = model.section.slices?.[0].at ?? 1;
+  ui.brush = defaultReach;
   ui.compare = false;
   ui.category = categories.indexOf(presets.find((p) => p.id === model.preset).category);
   ui.view = 'perspective';
@@ -238,10 +280,11 @@ function select(index) {
   }
 }
 function drag(index, values) {
-  const next = copy(model);
-  if (ui.view === 'front') moveFrontPoint(next, index, values, ui.cut, mesh);
-  else moveRadial(next.section, index, values.radius);
+  const next = copy(ui.view === 'top' && before ? before : model);
   try {
+    const { reach } = sliceTool();
+    if (ui.view === 'front') moveFrontPoint(next, index, values, ui.cut, mesh);
+    else dragTopPoint(next, index, values, ui.slice, reach);
     apply(next, 'draft');
     refresh();
     const p = model.profile[index];
@@ -249,7 +292,10 @@ function drag(index, values) {
       ui.view === 'front'
         ? { r: frontOutline(mesh, ui.cut).at(p.z + model.footH), z: p.z }
         : {
-            radialMM: radialPosition(model, index, ui.slice).value,
+            radialMM: radialPosition(model, index, ui.slice, !!reach).value,
+            angle:
+              (reach ? slicePoints(model.section, ui.slice)?.[index]?.angle : null) ??
+              model.section.points[index].angle,
           };
     for (const [key, value] of Object.entries(changes)) {
       const field = $('num-' + key);
@@ -311,11 +357,38 @@ function handle(id) {
       });
       break;
     case 'kind':
-      if ((v === 'flower' || v === 'wave') && model.section.kind === v) break;
+      if (model.section.kind === v) break;
       commit((m) => {
         setPattern(m, v);
         ui.top = -1;
       });
+      break;
+    case 'count':
+    case 'points':
+      commit((m) => edit(m, cmd, i, ui));
+      break;
+    case 'reach': {
+      if (!reaches.includes(i)) break;
+      ui.brush = i;
+      const layer = sliceAt(model.section, ui.slice);
+      if (layer && i && layer.reach !== i) {
+        commit((m) => {
+          sliceAt(m.section, ui.slice).reach = i;
+        });
+      } else render();
+      break;
+    }
+    case 'slice': {
+      const layer = model.section.slices?.[i];
+      if (layer) {
+        ui.slice = layer.at;
+        ui.brush ||= layer.reach;
+        render();
+      }
+      break;
+    }
+    case 'reset-slice':
+      commit((m) => removeSlice(m.section, ui.slice));
       break;
     case 'mode':
       commit((m) => {
@@ -387,9 +460,15 @@ function handle(id) {
       if (!item) break;
       dlg.close();
       const view = viewForTool[item.tool];
+      if (item.key === 'local') {
+        ui.slice = item.at;
+        ui.brush ||= sliceAt(model.section, item.at).reach;
+      }
+      if (item.key === 'radial' || item.key === 'angle') ui.brush = 0;
       if (item.index !== null) ui[view] = item.index;
       switchView(view, item.tool);
       revealEdit(item);
+      if (item.key === 'local') revealSlice();
       break;
     }
     case 'reset':
@@ -426,7 +505,7 @@ function onInput(el, final) {
   const value = el.type === 'checkbox' ? el.checked : el.type === 'color' ? el.value : el.valueAsNumber;
   if (key === 'slice') {
     if (Number.isFinite(value)) ui.slice = Math.max(0, Math.min(1, value / 100));
-    $('inspector').querySelector('.slice-value').value = sliceLabel(model, ui.slice);
+    updateSliceUI();
     refresh();
   } else {
     if (el.type === 'number' && (!Number.isFinite(value) || !el.validity.valid)) {
@@ -435,7 +514,7 @@ function onInput(el, final) {
       return;
     }
     if (el.type === 'number' || el.type === 'checkbox') {
-      commit((m) => edit(m, key, value, ui, d, mesh));
+      commit((m) => edit(m, key, value, key === 'radialMM' || key === 'angle' ? sliceTool() : ui, d, mesh));
       return;
     }
     begin();
@@ -467,13 +546,19 @@ function bind() {
     render();
   });
   document.addEventListener('click', (e) => {
+    const summary = e.target.closest('summary');
+    if (summary?.querySelector('.slice-value') && !summary.parentElement.open)
+      requestAnimationFrame(revealSlice);
     const b = e.target.closest('button[data-act]');
     if (b && !b.disabled) handle(b.dataset.act);
   });
   $('inspector').addEventListener(
     'toggle',
     (e) => {
-      if (e.target.querySelector('.slice-value')) refresh();
+      if (e.target.querySelector('.slice-value')) {
+        if (ui.top >= 0) inspector();
+        refresh();
+      }
     },
     true
   );

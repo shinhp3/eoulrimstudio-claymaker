@@ -238,11 +238,17 @@ try {
   // Repainting the same path can round one antialiased pixel differently.
   // Compare every rendered handle center before rasterization. The selected
   // handle and its halo share a center. The drag below still uses real pixels.
-  async function positionsAfter(action) {
+  async function positionsAfter(action, count = 12) {
+    await tick();
     await canvas.evaluate((el) => {
       const ctx = el.getContext('2d');
       const arc = ctx.arc;
+      const clear = ctx.clearRect;
       el.centers = new Map();
+      ctx.clearRect = function (x, y, w, h) {
+        if (x === 0 && y === 0) el.centers.clear();
+        return clear.call(this, x, y, w, h);
+      };
       ctx.arc = function (x, y, ...args) {
         el.centers.set([x, y].join(','), { x, y });
         return arc.call(this, x, y, ...args);
@@ -253,14 +259,17 @@ try {
     const positions = await canvas.evaluate((el) => {
       const points = [...el.centers.values()];
       delete el.getContext('2d').arc;
+      delete el.getContext('2d').clearRect;
       delete el.centers;
       return points.sort((a, b) => a.x - b.x || a.y - b.y);
     });
-    assert.equal(positions.length, 12);
+    assert.equal(positions.length, count);
     return positions;
   }
   const original = await positionsAfter(() => enter('slice', 80));
   assert.equal(await page.locator('.slice-value').innerText(), '80% · 12.8 mm');
+  assert.equal(await page.locator('.slice-span').innerText(), '60% ~ 100%');
+  assert.equal(await act('reach:0.2').getAttribute('aria-pressed'), 'true');
   assert.equal(await page.locator('.mini-height').innerText(), '80%');
   const switchBox = await symmetry.boundingBox();
   const scroller = await inside.boundingBox();
@@ -310,13 +319,49 @@ try {
   for (let delta = 3; delta <= 12; delta += 3) await finger(canvas, 'Move', tip.x - delta, tip.y);
   await finger(canvas, 'End', tip.x - 12, tip.y);
   await tick();
-  const pulled = (await save()).section;
-  assert.ok(pulled.points[0].radius < 0.98, 'drag missed the aligned point');
-  assert.ok(pulled.points.every((p, i) => p.radius === (i % 2 ? 1 : pulled.points[0].radius)));
+  const sculpted = await save();
+  const pulled = sculpted.section;
+  assert.deepEqual(pulled.points, model.section.points, 'local drag changed the global pattern');
+  const [layer] = pulled.slices;
+  assert.equal(layer.at, 0.8);
+  assert.equal(layer.reach, 0.2);
+  assert.ok(layer.radii[0] < 0.98, 'drag missed the aligned point');
+  assert.ok(layer.radii.every((r, i) => r === (i % 2 ? null : layer.radii[0])));
   assert.equal(pulled.rotation, 38);
+  assert.equal(await summary(), '수정 5개');
+  await tap('reach:0.1');
+  await tick();
+  assert.equal(await page.locator('.slice-span').innerText(), '70% ~ 90%');
+  const narrowed = await save();
+  assert.equal(narrowed.section.slices[0].reach, 0.1);
+  await enter('slice', 35);
+  assert.ok(await act('reset-slice').isDisabled());
+  await tap('slice:0');
+  assert.equal(await input('slice').inputValue(), '80');
+  assert.equal(await act('reach:0.1').getAttribute('aria-pressed'), 'true');
+  await tap('reset-slice');
+  assert.deepEqual(await save(), model);
+  await tap('undo');
+  assert.deepEqual(await save(), narrowed);
+  await tap('undo');
+  assert.deepEqual(await save(), sculpted);
+  await enter('slice', 35);
+  await tap('changes');
+  await page.locator('#diff-list button').filter({ hasText: '80% 높이 점 이동' }).tap();
+  await tick();
+  assert.equal(await input('slice').inputValue(), '80');
+  assert.equal(await act('reach:0.2').getAttribute('aria-pressed'), 'true');
+  assert.ok(await act('reset-slice').isEnabled());
+  await shot('local');
   await tap('undo');
   await tick();
   assert.deepEqual(await save(), model);
+  // Range selection by itself is a tool preference, never a project edit.
+  await tap('reach:0');
+  assert.equal(await page.locator('.slice-span').innerText(), '전체 높이');
+  assert.deepEqual(await save(), model);
+  await tap('reach:0.2');
+  console.log(engine, 'local pull, range, reset, height jump and undo passed');
   await tap('changes');
   const items = page.locator('#diff-list button');
   assert.equal(await items.count(), 4);
@@ -340,8 +385,12 @@ try {
   const editHeight = await height();
   const layers = inside.locator('details').filter({ hasText: '높이별 단면' });
   if (!(await layers.evaluate((el) => el.open))) await layers.locator('summary').tap();
+  // Wait for the one-frame scroll that places the height slider below the sticky header.
+  await tick();
   const rotationY = async () => (await input('rotation').boundingBox()).y;
   const initialY = await rotationY();
+  const sliceY = (await input('slice').boundingBox()).y;
+  await shot('reset-before');
   const checkEditor = async (view, tool) => {
     assert.equal(await act('view:' + view).getAttribute('aria-pressed'), 'true', 'view changed on reset');
     assert.equal(await act('tool:' + tool).getAttribute('aria-pressed'), 'true', 'tool changed on reset');
@@ -361,6 +410,7 @@ try {
   assert.equal(await input('slice').inputValue(), '80');
   assert.equal(await input('rotation').inputValue(), '0');
   assert.ok(Math.abs((await rotationY()) - initialY) <= 2, 'reset scrolled away from the edited field');
+  assert.ok(Math.abs((await input('slice').boundingBox()).y - sliceY) <= 2, 'reset moved the active slice');
   assert.ok(await page.locator('.mini-preview').isVisible());
   await shot('reset-top');
   const fresh = await save();
@@ -387,6 +437,7 @@ try {
   await tap('confirm-reset');
   await tick();
   await checkEditor('front', 'profile');
+  await shot('reset-front');
   assert.equal(await page.locator('.mini-height').textContent(), '');
   assert.equal(await input('below').isVisible(), false);
   assert.equal(await act('lock:both').isVisible(), false);
@@ -399,6 +450,7 @@ try {
   await tap('confirm-reset');
   await tick();
   await checkEditor('perspective', 'dimensions');
+  await shot('reset-3d');
   assert.equal(await input('floor').isVisible(), false);
   assert.equal(await act('compare').getAttribute('aria-pressed'), 'true');
   assert.deepEqual(await save(), fresh);
@@ -427,6 +479,150 @@ try {
     assert.equal(await page.locator('.mini-height').innerText(), '52%');
   }
   assert.deepEqual(await save(), direct);
+  await tap('tool:presets');
+  await tap('category:1');
+  await tap('preset:cup');
+  await tap('reset');
+  await tap('confirm-reset');
+  await tap('view:top');
+  if (!(await layers.evaluate((el) => el.open))) await layers.locator('summary').tap();
+  await tick();
+  await enter('slice', 100);
+  await layers.locator('summary').tap();
+  await tick();
+  await inside.evaluate((el) => (el.scrollTop = 0));
+  assert.deepEqual(await inside.locator('.patterns button').allTextContents(), [
+    '원형',
+    '타원형',
+    '다각형',
+    '꽃잎',
+    '물결',
+    '자유형',
+  ]);
+  assert.ok((await input('points').boundingBox()).y < (await input('aspect').boundingBox()).y);
+  await enter('points', 4);
+  assert.equal(await symmetry.isChecked(), true);
+  await tap('points:5');
+  assert.equal(await input('points').inputValue(), '5');
+  const tips = await positionsAfter(() => tap('points:4'), 4);
+  const four = await save();
+  assert.equal(four.section.points.length, 4);
+  await shot('four-points');
+  async function dragTip(points, dx, dy) {
+    const r = await canvas.boundingBox(),
+      tip = points.at(-1);
+    const x = r.x + tip.x,
+      y = r.y + tip.y;
+    await finger(canvas, 'Start', x, y);
+    for (let j = 1; j <= 4; j++) {
+      await finger(canvas, 'Move', x + (dx * j) / 4, y + (dy * j) / 4);
+      await tick();
+    }
+    await finger(canvas, 'End', x + dx, y + dy);
+    await tick();
+  }
+  await dragTip(tips, -8, 20);
+  const turn = (await save()).section.points;
+  assert.ok(turn[0].angle < -3 && turn[0].radius < 1, 'lost the sideways drag at zero degrees');
+  assert.ok(Math.abs(turn[2].angle - turn[0].angle - 180) < 1e-6);
+  assert.equal(turn[0].radius, turn[2].radius);
+  assert.deepEqual([turn[1], turn[3]], [four.section.points[1], four.section.points[3]]);
+  await shot('turned');
+  await tap('undo');
+  assert.deepEqual(await save(), four);
+  const freeTips = await positionsAfter(() => symmetry.tap(), 4);
+  await dragTip(freeTips, -10, -19);
+  const independent = (await save()).section.points;
+  assert.ok(independent[0].angle > 3 && independent[0].radius < 1);
+  assert.deepEqual(independent.slice(1), four.section.points.slice(1));
+  await tap('undo');
+  await tap('undo');
+  assert.deepEqual(await save(), four);
+  await layers.locator('summary').tap();
+  await tick();
+  const mid = await positionsAfter(() => enter('slice', 50), 4);
+  const windowBox = await inside.boundingBox();
+  const header = await symmetry.boundingBox();
+  for (const item of [
+    input('slice'),
+    act('reach:0.1'),
+    act('reach:0.2'),
+    act('reach:0.35'),
+    act('reach:0'),
+  ]) {
+    const area = await item.boundingBox();
+    assert.ok(
+      area.y >= header.y + header.height - 1 && area.y + area.height <= windowBox.y + windowBox.height + 1,
+      'height controls are clipped'
+    );
+  }
+  await dragTip(mid, -13, 13);
+  const local = await save();
+  assert.deepEqual(local.section.points, four.section.points);
+  const [band] = local.section.slices;
+  assert.equal(band.at, 0.5);
+  assert.ok(band.offsets[0] < -3);
+  assert.equal(band.offsets[0], band.offsets[2]);
+  assert.equal(band.radii[1], null);
+  await shot('slice-turned');
+  await tap('view:front');
+  await shot('slice-front');
+  await tap('cut');
+  await shot('slice-outline');
+  await tap('tool:export');
+  await page.locator('#filename').fill('local-turn');
+  await page.waitForFunction(
+    () =>
+      !document.querySelector('[data-act=download]').disabled ||
+      document.querySelector('#result').classList.contains('error')
+  );
+  assert.match(await page.locator('#result').innerText(), /검사 통과/);
+  const [stl] = await Promise.all([page.waitForEvent('download'), tap('download')]);
+  const data = await readFile(await stl.path());
+  assert.equal(data.length, 84 + 50 * data.readUInt32LE(80));
+  // The STL must contain the moved outer point, and its unchanged counterpart
+  // on the rim. This catches stale worker modules served after deployment.
+  const theta = (band.offsets[0] * Math.PI) / 180,
+    radius = 38 * band.radii[0];
+  let hit = false,
+    rim = 0;
+  for (let off = 84; off < data.length; off += 50)
+    for (let k = off + 12; k < off + 48; k += 12) {
+      const x = data.readFloatLE(k),
+        y = data.readFloatLE(k + 4),
+        z = data.readFloatLE(k + 8);
+      if (z === 95) rim = Math.max(rim, Math.hypot(x, y));
+      if (z === 47.5 && Math.hypot(x - radius * Math.cos(theta), y - radius * Math.sin(theta)) < 0.002)
+        hit = true;
+    }
+  assert.ok(hit, 'STL missing the edited middle ring');
+  assert.ok(Math.abs(rim - 38) < 0.001, 'local edit reached the rim');
+  await page.reload();
+  await handle.waitFor();
+  assert.deepEqual(await save(), local);
+  await tap('view:top');
+  await tap('slice:0');
+  assert.equal(await input('slice').inputValue(), '50');
+  await tap('reset-slice');
+  assert.deepEqual(await save(), four);
+  await inside.evaluate((el) => (el.scrollTop = 0));
+  await tap('kind:polygon');
+  assert.equal(await input('count').inputValue(), '4');
+  await tap('count:5');
+  assert.equal(await input('count').inputValue(), '5');
+  await tap('count:4');
+  await tap('count:3');
+  assert.equal(await input('count').inputValue(), '3');
+  assert.ok(await act('count:2').isDisabled());
+  assert.equal(await act('kind:polygon').getAttribute('aria-pressed'), 'true');
+  await shot('polygon');
+  await enter('count', 16);
+  assert.ok(await act('count:17').isDisabled());
+  assert.equal((await save()).section.count, 16);
+  console.log(
+    engine,
+    'four controls, diagonal pulls, local and global symmetry, local STL, polygon sides passed'
+  );
   assert.deepEqual(errors, []);
   console.log(
     'PASS',

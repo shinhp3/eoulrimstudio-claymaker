@@ -1,4 +1,4 @@
-import { radialMetric } from './geo-curves.js';
+import { radialMetric } from './geo-curves.js?v=2.0.6';
 
 function pair(pointers) {
   const [a, b] = pointers.values();
@@ -86,7 +86,8 @@ export class Interaction {
       this.index = this.point.index ?? this.index;
       this.gain =
         vp.rig.view === 'top'
-          ? radialMetric(vp.model, this.point.angle, vp.options.slice).gain * vp.rig.scale
+          ? radialMetric(vp.model, this.point.angle, vp.options.slice, !!vp.options.reach).gain *
+            vp.rig.scale
           : this.point.scale;
       vp.callbacks.select(this.index);
     } else if (vp.rig.view === 'perspective' && !e.button && !e.shiftKey) {
@@ -133,10 +134,21 @@ export class Interaction {
         this.dragging = true;
         vp.callbacks.begin();
       }
-      this.pending =
-        vp.rig.view === 'front'
-          ? { r: p.r + dx / this.gain, z: p.z - dy / this.gain }
-          : { radius: p.radius + (p.ux * dx + p.uy * dy) / this.gain };
+      if (vp.rig.view === 'front') {
+        this.pending = { r: p.r + dx / this.gain, z: p.z - dy / this.gain };
+      } else {
+        // Retain the finger-to-handle offset. A small lateral dead zone keeps
+        // a straight pull straight even if the finger wobbles by a pixel.
+        const x = p.x - vp.rig.x + dx,
+          y = p.y - vp.rig.y + dy;
+        const side = p.ux * dy - p.uy * dx;
+        const along = p.ux * x + p.uy * y;
+        const straight = Math.abs(side) < 1.5 || along <= 0;
+        this.pending = {
+          distance: (straight ? Math.max(0, along) : Math.hypot(x, y)) / vp.rig.scale,
+          angle: straight ? p.angle : (Math.atan2(-y, x) * 180) / Math.PI + vp.rig.pose.bearing,
+        };
+      }
     } else if (this.mode === 'orbit' || this.mode === 'pan') {
       vp.rig.move(q.x - prev.x, q.y - prev.y, this.mode === 'orbit');
     }

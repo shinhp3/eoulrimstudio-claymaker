@@ -1,4 +1,6 @@
 import { createModel, radialPoints } from './presets.js';
+import { copySlices, moveSlicePoint, resizeSlices, validateSlices } from './slice-edit.js?v=2.0.6';
+import { groupSize, repeats } from './radial-controls.js?v=2.0.6';
 
 export const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 export const round = (n) => Math.round(n * 100) / 100;
@@ -70,12 +72,12 @@ export function checkProject(m) {
     invalid('수평 단면의 비율 또는 적용 높이를 확인해 주세요.');
   if (!Array.isArray(s.points) || s.points.length < 3 || s.points.length > 64)
     invalid('방사형 점은 3~64개가 필요합니다.');
-  if (s.symmetry && s.points.length % s.count !== 0)
+  if (s.symmetry && !Number.isInteger(groupSize(s)))
     invalid('대칭 편집에는 반복 수의 배수만큼 제어점이 필요합니다.');
   s.points.forEach((a, i) => {
     if (
       !a ||
-      !num(a.angle, 0, 359.999999) ||
+      !num(a.angle, -180, 540) ||
       !num(a.radius, 0.55, 1.45) ||
       (i && a.angle - s.points[i - 1].angle < 0.99999)
     )
@@ -84,10 +86,10 @@ export function checkProject(m) {
   if (360 + s.points[0].angle - s.points.at(-1).angle < 0.99999)
     invalid('첫 점과 끝 점 사이에 간격을 남겨 주세요.');
   if (s.symmetry) {
-    const group = s.points.length / s.count;
+    const group = groupSize(s);
     const repeated = s.points.every((point, i) => {
       const template = s.points[i % group];
-      const start = (Math.floor(i / group) * 360) / s.count;
+      const start = (Math.floor(i / group) * 360) / repeats(s);
       return (
         Math.abs(point.radius - template.radius) < 1e-8 &&
         Math.abs(point.angle - start - template.angle) < 1e-7
@@ -105,6 +107,8 @@ export function checkProject(m) {
   }));
   result.section = pick(seed.section, s);
   result.section.points = s.points.map((a) => pick(seed.section.points[0], a));
+  validateSlices(s);
+  if (s.slices) result.section.slices = copySlices(s.slices);
   // Optional relative profile edits survive a save/reopen cycle. Existing
   // projects without them still use the original version 2 schema.
   if (m.profileWarp !== undefined) {
@@ -184,8 +188,9 @@ export function removePoint(m, index) {
 }
 
 // Repeating offsets are groups of control points, not the analytic petal count.
-export function resizeRadials(s, n) {
+export function resizeRadials(s, n, oldCount) {
   const old = s.points;
+  resizeSlices(s, n, oldCount);
   s.points = radialPoints(n);
   s.points.forEach((p, i) => {
     const pos = (i * old.length) / n,
@@ -196,17 +201,25 @@ export function resizeRadials(s, n) {
 }
 export function mirrorRadials(s) {
   const n = s.points.length;
-  if (n % s.count) resizeRadials(s, s.count * clamp(Math.round(n / s.count), 1, Math.floor(64 / s.count)));
-  const group = s.points.length / s.count;
+  if (n % repeats(s))
+    resizeRadials(s, s.count * clamp(Math.round(n / s.count), 1, Math.floor(64 / s.count)));
+  const group = groupSize(s);
+  // Keep the first sector's angles when re-linking, provided they fit
+  // within one repeat without crossing the next sector's first point.
+  const span = 360 / repeats(s);
+  const end = s.points[group - 1].angle;
+  const fits = end <= s.points[0].angle + span - 0.99999 && end + 360 - span <= 540;
   s.points.forEach((a, i) => {
-    a.angle = (360 * i) / s.points.length;
+    a.angle = fits ? s.points[i % group].angle + Math.floor(i / group) * span : (360 * i) / s.points.length;
     a.radius = s.points[i % group].radius;
   });
 }
-export function moveRadial(s, i, radius) {
-  const step = s.symmetry ? s.points.length / s.count : s.points.length;
+export function moveRadial(s, i, radius, t = 1, reach = 0, shift) {
+  const step = groupSize(s);
   if (!Number.isInteger(step)) throw Error('대칭 편집을 껐다가 다시 켜 주세요.');
-  for (let j = i % step; j < s.points.length; j += step) s.points[j].radius = clamp(radius, 0.55, 1.45);
+  const value = clamp(radius, 0.55, 1.45);
+  if (reach) return moveSlicePoint(s, i, value, t, reach, step, shift);
+  for (let j = i % step; j < s.points.length; j += step) s.points[j].radius = value;
 }
 export function chooseKind(s, kind, count) {
   const old = s.kind;
@@ -216,12 +229,15 @@ export function chooseKind(s, kind, count) {
   if (kind === 'circle') {
     s.aspect = 1;
     s.scaleY = 1;
+    resizeSlices(s, 2 * s.count);
     s.points = radialPoints(2 * s.count);
   }
+  if (kind === 'custom' && s.symmetry && !Number.isInteger(groupSize(s))) mirrorRadials(s);
   if (count) {
+    const previous = s.count;
     const per = Math.max(1, Math.round(s.points.length / s.count));
     s.count = count;
-    if (s.symmetry) resizeRadials(s, Math.min(per, Math.floor(64 / count)) * count);
+    if (s.symmetry) resizeRadials(s, Math.min(per, Math.floor(64 / count)) * count, previous);
   }
 }
 

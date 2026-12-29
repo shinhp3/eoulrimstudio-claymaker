@@ -25,6 +25,7 @@ const ceramic = () =>
       facing: { value: new THREE.Vector3() },
       diagram: { value: 0 },
       sliceZ: { value: -1 },
+      sliceReach: { value: 0 },
       inspection: { value: false },
     },
     vertexShader: `
@@ -41,7 +42,7 @@ const ceramic = () =>
   `,
     fragmentShader: `
     uniform vec3 tint, facing;
-    uniform float bodyH, bodyR, diagram, sliceZ;
+    uniform float bodyH, bodyR, diagram, sliceZ, sliceReach;
     uniform bool inspection;
     varying float inside;
     varying vec3 localP, worldP, worldN;
@@ -87,6 +88,10 @@ const ceramic = () =>
       if (sliceZ >= 0.) {
         float px = max(.0001, fwidth(localP.z));
         float d = abs(localP.z - sliceZ) / px;
+        if (sliceReach > 0.) {
+          float strength = 1. - smoothstep(0.,sliceReach,abs(localP.z - sliceZ));
+          rgb = mix(rgb, vec3(.87,.43,.16), .38*strength);
+        }
         rgb = mix(rgb, vec3(1.,.92,.77), 1.-smoothstep(1.65,2.6,d));
         rgb = mix(rgb, vec3(.77,.28,.09), 1.-smoothstep(.6,1.6,d));
       }
@@ -246,7 +251,7 @@ export class Stage {
     this.drawScene(camera, rig, grid, compare, inspection);
   }
 
-  drawInset(camera, rig, box, viewWidth, viewHeight, sliceZ = -1) {
+  drawInset(camera, rig, box, viewWidth, viewHeight, sliceZ = -1, sliceReach = 0) {
     const { renderer } = this;
     const { width, height } = renderer.domElement;
     // WebKit's drawing buffer may be square even for a tall, narrow display.
@@ -264,9 +269,11 @@ export class Stage {
       renderer.setClearColor(MINI_BG);
       bg.set(MINI_BG).convertLinearToSRGB();
       this.clay.material.uniforms.sliceZ.value = sliceZ;
+      this.clay.material.uniforms.sliceReach.value = sliceReach;
       this.drawScene(camera, rig, false, false, false);
     } finally {
       this.clay.material.uniforms.sliceZ.value = -1;
+      this.clay.material.uniforms.sliceReach.value = 0;
       renderer.setScissorTest(false);
       renderer.setScissor(0, 0, width, height);
       renderer.setViewport(0, 0, width, height);
@@ -282,7 +289,7 @@ export class Stage {
     const sin = Math.sin(yaw),
       cos = Math.cos(yaw);
     clay.material.uniforms.facing.value.set(sin, -cos, 0);
-    clay.material.uniforms.diagram.value = camera.isPerspectiveCamera ? 0 : 0.51;
+    clay.material.uniforms.diagram.value = camera.isPerspectiveCamera ? 0 : 0.45;
     clay.material.uniforms.inspection.value = inspection;
     cup.visible = Boolean(compare && camera.isPerspectiveCamera);
     if (cup.visible) {

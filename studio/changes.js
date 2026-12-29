@@ -1,6 +1,7 @@
 import { createModel } from './presets.js';
-import { last, round, bounds } from './project.js?v=2.0.5';
-import { buildMesh } from './geometry.js';
+import { last, round, bounds } from './project.js?v=2.0.6';
+import { groupSize, patternCounts } from './radial-controls.js?v=2.0.6';
+import { buildMesh } from './geometry.js?v=2.0.6';
 import { corresponding, commonScale } from './profile-match.js?v=2.0.5';
 
 // Compare editable values to the recipe, not to the last automatic save.
@@ -92,7 +93,7 @@ export function changesFor(m, size, edge) {
     section(
       'count',
       s.kind === 'polygon' ? '변 개수' : s.kind === 'flower' ? '꽃잎 수' : '반복 수',
-      b.count,
+      s.kind === b.kind ? b.count : (patternCounts[s.kind] ?? b.count),
       s.count,
       '개'
     );
@@ -111,11 +112,22 @@ export function changesFor(m, size, edge) {
     percent('to', '끝 높이');
   }
   section('twist', '위로 비틀기', b.twist, s.twist, '°');
+  for (const { at, reach } of s.slices ?? []) {
+    rows.push({
+      tool: 'section',
+      key: 'local',
+      at,
+      index: null,
+      label: round(at * 100) + '% 높이 점 이동',
+      old: '없음',
+      now: round(Math.max(0, at - reach) * 100) + '~' + round(Math.min(1, at + reach) * 100) + '%',
+    });
+  }
   section('symmetry', '대칭 편집', b.symmetry ? '켜짐' : '꺼짐', s.symmetry ? '켜짐' : '꺼짐');
   const n = s.points.length;
   const regularCount = repeat && s.symmetry ? s.count * (b.points.length / b.count) : b.points.length;
   if (n !== regularCount) section('points', '제어점 수', regularCount, n, '개');
-  const group = s.symmetry ? n / s.count : n;
+  const group = groupSize(s);
   s.points.slice(0, group).forEach((p, i) => {
     const title = i + 1 + '번 점';
     section('radial', title + (s.symmetry ? ' 대칭 이동' : ' 이동'), 100, p.radius * 100, '%', i);
